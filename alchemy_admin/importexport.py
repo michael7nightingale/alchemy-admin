@@ -38,7 +38,7 @@ def export(view: ModelView, session: Session, request: Any, params: Any, fmt: st
     objects = session.scalars(stmt.limit(view.export_limit)).unique()
     rows = [[_export_value(view, obj, n, request) for n in names] for obj in objects]
     if fmt == "json":
-        return json.dumps([dict(zip(names, row)) for row in rows], ensure_ascii=False, indent=2)
+        return json.dumps([dict(zip(names, row, strict=False)) for row in rows], ensure_ascii=False, indent=2)
     buffer = io.StringIO()
     writer = csv.writer(buffer)
     writer.writerow([view.column_label(n) for n in names])
@@ -81,7 +81,7 @@ def import_csv(view: ModelView, session: Session, request: Any, text: str) -> tu
             raise ValidationError(view.t("Too many rows."))
         if not any(cells):
             continue
-        row = _RowForm({n: c.strip() for n, c in zip(columns, cells) if n})
+        row = _RowForm({n: c.strip() for n, c in zip(columns, cells, strict=False) if n})
         for name in present:
             field = view.fields[name]
             if field.kind == "relation":

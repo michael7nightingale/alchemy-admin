@@ -119,7 +119,7 @@ def test_form_widgets_and_nested_rows(site, page):
 
 
 def test_list_tools(site, page):
-    url, engine = site
+    url, _engine = site
     page.goto(f"{url}/products")
     page.fill("[name=edit-0-price]", "42.50")
     page.get_by_role("button", name="Save changes").click()

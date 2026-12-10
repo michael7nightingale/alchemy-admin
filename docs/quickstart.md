@@ -28,8 +28,7 @@ class ProductView(ModelView[Product]):
     list_display = [Product.name, Product.price, Product.created_at]
 
 
-admin = Admin(engine, secret_key="длинная случайная строка",
-              authenticate=SimpleAuth("admin", "пароль"))
+admin = Admin(engine, secret_key="длинная случайная строка", authenticate=SimpleAuth("admin", "пароль"))
 admin.register(ProductView)
 admin.mount(app, "/admin")
 ```
@@ -51,8 +50,8 @@ app = Litestar([admin.litestar_handler("/admin")])
 ## Все модели сразу
 
 ```python
-admin.register(ProductView)            # настроенные вручную
-admin.auto_register(Base, exclude=(Secret,), category="Данные")   # остальные
+admin.register(ProductView)  # настроенные вручную
+admin.auto_register(Base, exclude=(Secret,), category="Данные")  # остальные
 ```
 
 ## Подписи записей

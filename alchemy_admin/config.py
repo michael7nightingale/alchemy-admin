@@ -2,19 +2,29 @@
 
 import difflib
 import re
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Callable, Literal, Sequence, Union
+from typing import Any, Literal, Union
 
 from sqlalchemy.orm.attributes import QueryableAttribute
 from sqlalchemy.sql import operators
 from sqlalchemy.sql.elements import UnaryExpression
 
 #: A field of a model: its name, the mapped attribute (``User.email``) or an ``@display`` method.
-FieldRef = Union[str, QueryableAttribute, Callable]
+FieldRef = Union[str, QueryableAttribute, Callable]  # noqa: UP007
 Color = Literal["green", "red", "yellow", "blue", "gray", "primary"]
 ColumnStyle = Literal["text", "money", "number", "image", "link", "email", "progress", "code", "color"]
 WidgetName = Literal[
-    "textarea", "radio", "checkboxes", "color", "email", "url", "tel", "slider", "tags", "richtext",
+    "textarea",
+    "radio",
+    "checkboxes",
+    "color",
+    "email",
+    "url",
+    "tel",
+    "slider",
+    "tags",
+    "richtext",
 ]
 Permission = Literal["view", "create", "edit", "delete", "export", "import"]
 Validator = Callable[[Any], None]

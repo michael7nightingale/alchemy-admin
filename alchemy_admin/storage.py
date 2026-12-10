@@ -12,8 +12,13 @@ IMAGES = (".png", ".jpg", ".jpeg", ".gif", ".webp")
 class Storage:
     """Base class. Implement ``write``, ``delete`` and either ``path`` or ``url``."""
 
-    def __init__(self, *, extensions: tuple[str, ...] = IMAGES + (".pdf",), max_size: int = 10 * 1024 * 1024,
-                 delete_orphaned: bool = False):
+    def __init__(
+        self,
+        *,
+        extensions: tuple[str, ...] = (*IMAGES, ".pdf"),
+        max_size: int = 10 * 1024 * 1024,
+        delete_orphaned: bool = False,
+    ):
         self.extensions = tuple(e.lower() for e in extensions)
         self.max_size = max_size
         self.delete_orphaned = delete_orphaned  # remove files that were replaced or whose record is deleted

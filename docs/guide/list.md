@@ -6,8 +6,8 @@
 class ProductView(ModelView[Product]):
     name = "Товар"
     name_plural = "Товары"
-    category = "Магазин"          # группа в меню
-    icon = "inventory_2"          # Material Symbols
+    category = "Магазин"  # группа в меню
+    icon = "inventory_2"  # Material Symbols
 
     list_display = [Product.name, Product.category, Product.price]
     search_fields = [Product.name, related(Product.category, Category.name)]
@@ -45,6 +45,7 @@ list_display = [
 def stock(self, obj: Product) -> str:
     return "есть" if obj.in_stock else "нет"
 
+
 list_display = [Product.name, stock]
 ```
 
@@ -57,7 +58,7 @@ list_display = [Product.name, stock]
 list_tabs = [("Все", None), ("Активные", lambda q: q.where(Product.status == Status.ACTIVE))]
 list_editable = [Product.price, Product.in_stock]
 list_details = [Product.description]
-ordering_field = Product.position       # строки перетаскиваются мышью
+ordering_field = Product.position  # строки перетаскиваются мышью
 ```
 
 Перетаскивание работает, когда не включены поиск, фильтры, вкладки и сортировка по колонке.

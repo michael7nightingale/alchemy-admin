@@ -5,12 +5,16 @@
 ```python
 def dashboard(session, request) -> dict:
     return {
-        "stats": [("Выручка", "12 400 ₽"),
-                  {"title": "План", "value": "64%", "progress": 64, "icon": "flag", "footer": "за месяц"}],
-        "charts": [{"title": "Продажи", "type": "line", "labels": ["пн", "вт"],
-                    "datasets": [{"label": "₽", "data": [10, 20]}]}],
+        "stats": [
+            ("Выручка", "12 400 ₽"),
+            {"title": "План", "value": "64%", "progress": 64, "icon": "flag", "footer": "за месяц"},
+        ],
+        "charts": [
+            {"title": "Продажи", "type": "line", "labels": ["пн", "вт"], "datasets": [{"label": "₽", "data": [10, 20]}]}
+        ],
         "tables": [{"title": "Топ", "headers": ["Товар", "Шт"], "rows": [["Лампа", 5]]}],
     }
+
 
 admin = Admin(engine, secret_key=SECRET, authenticate=check, dashboard=dashboard)
 ```
@@ -28,10 +32,10 @@ admin = Admin(engine, secret_key=SECRET, authenticate=check, dashboard=dashboard
 
 ```python
 async def report(request):
-    return {"total": 42}          # контекст шаблона или готовый Response
+    return {"total": 42}  # контекст шаблона или готовый Response
 
-admin.add_page("reports/sales", "Продажи", report, template="sales.html",
-               permission=lambda request: True)
+
+admin.add_page("reports/sales", "Продажи", report, template="sales.html", permission=lambda request: True)
 ```
 
 ```html

@@ -4,16 +4,22 @@ import hashlib
 import re
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy.orm import Session, object_session, with_parent
+from sqlalchemy.orm import Session, object_session
 
 from .fields import parse, to_input
 
-
 PARSE_ERRORS = {
-    "integer": "Enter a whole number.", "number": "Enter a number.", "decimal": "Enter a number.",
-    "date": "Enter a valid date.", "datetime": "Enter a valid date and time.", "time": "Enter a valid time.",
-    "uuid": "Enter a valid UUID.", "json": "Enter valid JSON.", "interval": "Use the format D HH:MM:SS.",
-    "enum": "Choose one of the options.", "choice": "Choose one of the options.",
+    "integer": "Enter a whole number.",
+    "number": "Enter a number.",
+    "decimal": "Enter a number.",
+    "date": "Enter a valid date.",
+    "datetime": "Enter a valid date and time.",
+    "time": "Enter a valid time.",
+    "uuid": "Enter a valid UUID.",
+    "json": "Enter valid JSON.",
+    "interval": "Use the format D HH:MM:SS.",
+    "enum": "Choose one of the options.",
+    "choice": "Choose one of the options.",
 }
 
 
@@ -100,8 +106,16 @@ class FormMixin:
             current = (initial or {}).get(other, "")
         return current in expected
 
-    def collect(self, session: Session, request: Any, obj: Any, form: Any, written: list,
-                prefix: str = "", only: list[str] | None = None) -> tuple[dict, dict]:
+    def collect(
+        self,
+        session: Session,
+        request: Any,
+        obj: Any,
+        form: Any,
+        written: list,
+        prefix: str = "",
+        only: list[str] | None = None,
+    ) -> tuple[dict, dict]:
         """Validate submitted values. Returns ``(changes, errors)`` without touching ``obj``."""
         created = obj is None
         initial: dict[str, Any] = {} if created else self.form_values(obj, request=request)
@@ -127,8 +141,10 @@ class FormMixin:
                             now = initial[name]
                             if field.kind == "relation":
                                 now = ", ".join(item["label"] for item in now)
-                            errors[key] = self.t("Changed by someone else, now: {value}. Save again to overwrite.",
-                                                 value=str(now)[:100] or "-")
+                            errors[key] = self.t(
+                                "Changed by someone else, now: {value}. Save again to overwrite.",
+                                value=str(now)[:100] or "-",
+                            )
                             continue
                 if field.kind == "relation":
                     ids = [i for i in form.getlist(key) if i]
@@ -196,8 +212,7 @@ class FormMixin:
                 errors[key] = self.t("Invalid value: {error}", error=self.t(str(exc)))
         return data, errors
 
-    def refill(self, session: Session, request: Any, values: dict, form: Any, created: bool,
-               prefix: str = "") -> dict:
+    def refill(self, session: Session, request: Any, values: dict, form: Any, created: bool, prefix: str = "") -> dict:
         """Put what the user typed back into the form after a failed save."""
         for name in self.form_fields:
             field, key = self.fields[name], prefix + name
@@ -220,7 +235,7 @@ class FormMixin:
                 changes[field.label] = ["••••••", "••••••"]
                 continue
 
-            def text(item: Any) -> str:
+            def text(item: Any, field: Any = field) -> str:
                 if field.kind == "relation":
                     items = item if field.multiple else [item]
                     return ", ".join(self.admin.label_for(i) for i in (items or []) if i is not None)
@@ -230,8 +245,9 @@ class FormMixin:
             changes[field.label] = [old[:500], text(value)[:500]]
         return changes
 
-    def save(self, session: Session, request: Any, object_id: str | None, form: Any,
-             written: list | None = None) -> str:
+    def save(
+        self, session: Session, request: Any, object_id: str | None, form: Any, written: list | None = None
+    ) -> str:
         """Create or update from submitted form data. Returns the object id."""
         written = [] if written is None else written
         created = object_id is None
@@ -266,12 +282,12 @@ class FormMixin:
         self.after_save(session, obj, created, request)
         session.flush()
         if created or changes:
-            self.admin.record(session, request, self, "create" if created else "update",
-                              self.object_id(obj), self.label(obj), changes)
+            self.admin.record(
+                session, request, self, "create" if created else "update", self.object_id(obj), self.label(obj), changes
+            )
         return self.object_id(obj)
 
-    def update_selected(self, session: Session, request: Any, ids: list[str], names: list[str],
-                        form: Any) -> int:
+    def update_selected(self, session: Session, request: Any, ids: list[str], names: list[str], form: Any) -> int:
         """Give every selected record the same values for ``names``. All or nothing."""
         count = 0
         for object_id in ids:
@@ -320,5 +336,3 @@ class FormMixin:
             self.after_save(session, obj, False, request)
             self.admin.record(session, request, self, "update", self.object_id(obj), self.label(obj), changes)
         return len(pending)
-
-

@@ -2,11 +2,17 @@
 
 ```python
 admin = Admin(
-    engine, secret_key=SECRET, authenticate=check,
-    title="Магазин", logo="/static/logo.svg", primary_color="#0ea5e9",
+    engine,
+    secret_key=SECRET,
+    authenticate=check,
+    title="Магазин",
+    logo="/static/logo.svg",
+    primary_color="#0ea5e9",
     environment=("Production", "red"),
-    language="ru", translations={"Dashboard": "Сводка"},
-    templates_dir="admin_templates", static_dir="admin_static",
+    language="ru",
+    translations={"Dashboard": "Сводка"},
+    templates_dir="admin_templates",
+    static_dir="admin_static",
     extra_css=("/admin/assets/custom.css",),
 )
 ```

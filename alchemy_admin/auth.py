@@ -2,7 +2,8 @@
 
 import inspect
 import secrets
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from anyio import to_thread
 from starlette.requests import Request
@@ -10,7 +11,7 @@ from starlette.requests import Request
 
 async def call(fn: Callable, *args: Any) -> Any:
     """Run a sync or async callable without blocking the event loop."""
-    if inspect.iscoroutinefunction(fn) or inspect.iscoroutinefunction(getattr(fn, "__call__", None)):
+    if inspect.iscoroutinefunction(fn) or inspect.iscoroutinefunction(getattr(fn, "__call__", None)):  # noqa: B004
         return await fn(*args)
     return await to_thread.run_sync(fn, *args)
 

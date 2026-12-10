@@ -1,7 +1,8 @@
 """Decorators for custom actions and computed list columns."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, TypeVar
+from typing import Any, TypeVar
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -39,10 +40,15 @@ def action(
 
     def wrap(fn: F) -> F:
         locations = (location,) if isinstance(location, str) else tuple(location)
-        setattr(fn, "_action", {
-            "label": label, "confirm": confirm, "danger": danger, "permission": permission,
-            "location": locations, "form": form or [], "icon": icon,
-        })
+        fn._action = {  # type: ignore[attr-defined]
+            "label": label,
+            "confirm": confirm,
+            "danger": danger,
+            "permission": permission,
+            "location": locations,
+            "form": form or [],
+            "icon": icon,
+        }
         return fn
 
     return wrap
@@ -52,7 +58,8 @@ def display(label: str = "", *, boolean: bool = False, badge: dict[Any, str] | N
     """Use a view method ``(self, obj)`` as a column in ``list_display``."""
 
     def wrap(fn: F) -> F:
-        setattr(fn, "_display", {"label": label, "boolean": boolean, "badge": badge})
+        meta = {"label": label, "boolean": boolean, "badge": badge}
+        fn._display = meta  # type: ignore[attr-defined]
         return fn
 
     return wrap

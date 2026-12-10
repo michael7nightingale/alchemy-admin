@@ -21,20 +21,23 @@ def field(column_type, **options):
     return f.column_field("x", Column("x", column_type, **options))
 
 
-@pytest.mark.parametrize("column_type, raw, value", [
-    (String, "a\r\nb", "a\nb"),
-    (Integer, " 5 ", 5),
-    (Float, "1.5", 1.5),
-    (Numeric(10, 2), "1.10", Decimal("1.10")),
-    (f.sat.Date, "2026-01-31", date(2026, 1, 31)),
-    (f.sat.Time, "10:20:30", time(10, 20, 30)),
-    (DateTime, "2026-01-31T10:20:30", datetime(2026, 1, 31, 10, 20, 30)),
-    (Interval, "2 01:00:05", timedelta(days=2, hours=1, seconds=5)),
-    (JSON, '{"a": [1]}', {"a": [1]}),
-    (Uuid, "12345678-1234-5678-1234-567812345678", uuid.UUID("12345678-1234-5678-1234-567812345678")),
-    (Enum(Color), "RED", Color.RED),
-    (ARRAY(Integer), "1\n2\n", [1, 2]),
-])
+@pytest.mark.parametrize(
+    "column_type, raw, value",
+    [
+        (String, "a\r\nb", "a\nb"),
+        (Integer, " 5 ", 5),
+        (Float, "1.5", 1.5),
+        (Numeric(10, 2), "1.10", Decimal("1.10")),
+        (f.sat.Date, "2026-01-31", date(2026, 1, 31)),
+        (f.sat.Time, "10:20:30", time(10, 20, 30)),
+        (DateTime, "2026-01-31T10:20:30", datetime(2026, 1, 31, 10, 20, 30)),
+        (Interval, "2 01:00:05", timedelta(days=2, hours=1, seconds=5)),
+        (JSON, '{"a": [1]}', {"a": [1]}),
+        (Uuid, "12345678-1234-5678-1234-567812345678", uuid.UUID("12345678-1234-5678-1234-567812345678")),
+        (Enum(Color), "RED", Color.RED),
+        (ARRAY(Integer), "1\n2\n", [1, 2]),
+    ],
+)
 def test_round_trip(column_type, raw, value):
     spec = field(column_type)
     assert f.parse(spec, raw) == value
@@ -45,8 +48,14 @@ def test_empty_invalid_and_special():
     assert f.parse(field(Integer), "") is None and f.to_input(field(Integer), None) == ""
     assert f.parse(field(f.sat.Boolean, nullable=False), "on") is True
     assert f.parse(field(f.sat.Boolean), "") is None
-    for column_type, raw in ((Integer, "x"), (Numeric, "x"), (Enum(Color), "BLUE"), (JSON, "{"),
-                             (Interval, "1:2:3:4"), (f.sat.Date, "31.01.2026")):
+    for column_type, raw in (
+        (Integer, "x"),
+        (Numeric, "x"),
+        (Enum(Color), "BLUE"),
+        (JSON, "{"),
+        (Interval, "1:2:3:4"),
+        (f.sat.Date, "31.01.2026"),
+    ):
         with pytest.raises(ValueError):
             f.parse(field(column_type), raw)
     assert field(LargeBinary).readonly and field(ARRAY(JSON)).readonly
@@ -74,8 +83,12 @@ def test_registered_type():
 
 
 def test_validators():
-    for check, good, bad in ((min_value(1), 1, 0), (max_value(1), 1, 2), (min_length(2), "ab", "a"),
-                             (email, "a@b.co", "a@b")):
+    for check, good, bad in (
+        (min_value(1), 1, 0),
+        (max_value(1), 1, 2),
+        (min_length(2), "ab", "a"),
+        (email, "a@b.co", "a@b"),
+    ):
         check(good)
         with pytest.raises(ValueError):
             check(bad)

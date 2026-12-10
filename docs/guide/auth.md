@@ -9,6 +9,7 @@ async def check(username: str, password: str) -> str | bool:
     user = await find_user(username)
     return user.email if user and verify(password, user.password_hash) else False
 
+
 admin = Admin(engine, secret_key=SECRET, authenticate=check, https_only=True)
 ```
 
@@ -16,10 +17,11 @@ admin = Admin(engine, secret_key=SECRET, authenticate=check, https_only=True)
 
 ```python
 class CookieAuth(AuthBackend):
-    login_url = "https://sso.example.com/login"     # None: встроенная форма
+    login_url = "https://sso.example.com/login"  # None: встроенная форма
 
     async def current_user(self, request):
-        return await user_from_cookie(request)      # None означает «не вошёл»
+        return await user_from_cookie(request)  # None означает «не вошёл»
+
 
 admin = Admin(engine, secret_key=SECRET, auth_backend=CookieAuth())
 ```

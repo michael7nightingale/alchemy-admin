@@ -35,6 +35,7 @@ class PriceClass(Filter):
         limits = {"cheap": 100, "mid": 1000}
         return stmt.where(Product.price <= max(limits[v] for v in values if v in limits))
 
+
 list_filter = [PriceClass("price_class", "Ценовой класс", [("cheap", "Дешёвые"), ("mid", "Средние")])]
 ```
 

@@ -6,16 +6,21 @@
 ```python
 from alchemy_admin import Admin, ListColumn, ModelView
 
+
 class ProductView(ModelView[Product]):
-    list_display = [ListColumn(Product.name, subtitle=Product.sku),
-                    ListColumn(Product.price, style="money"), Product.category]
+    list_display = [
+        ListColumn(Product.name, subtitle=Product.sku),
+        ListColumn(Product.price, style="money"),
+        Product.category,
+    ]
     list_filter = [Product.status, Product.category, Product.price, Product.created_at]
+
 
 admin = Admin(engine, secret_key=SECRET, authenticate=check_user)
 admin.register(ProductView)
-admin.auto_register(Base)                          # остальные модели
+admin.auto_register(Base)  # остальные модели
 
-admin.mount(app, "/admin")                         # FastAPI / Starlette
+admin.mount(app, "/admin")  # FastAPI / Starlette
 app = Litestar([admin.litestar_handler("/admin")])  # Litestar
 ```
 

@@ -136,11 +136,18 @@ def test_composite_uuid_sso_widgets_passwords(tmp_path):
 
 def test_pages_templates_and_menu(tmp_path):
     (tmp_path / "report.html").write_text(
-        '{% extends "base.html" %}{% block content %}Report: {{ total }}{% endblock %}')
+        '{% extends "base.html" %}{% block content %}Report: {{ total }}{% endblock %}'
+    )
     (tmp_path / "dashboard.html").write_text(
-        '{% extends "alchemy_admin/dashboard.html" %}{% block before %}Custom banner{% endblock %}')
-    engine, admin = make(tmp_path, allow_anonymous=True, templates_dir=tmp_path,
-                         environment=("Staging", "yellow"), translations={"Dashboard": "Home"})
+        '{% extends "alchemy_admin/dashboard.html" %}{% block before %}Custom banner{% endblock %}'
+    )
+    _engine, admin = make(
+        tmp_path,
+        allow_anonymous=True,
+        templates_dir=tmp_path,
+        environment=("Staging", "yellow"),
+        translations={"Dashboard": "Home"},
+    )
     admin.add_page("reports/sales", "Sales report", lambda request: {"total": 42}, template="report.html")
     admin.add_page("raw", "Raw", lambda request: PlainTextResponse("ok"), template="report.html")
     admin.add_link("Docs", "https://docs.example.test")
@@ -168,7 +175,7 @@ def test_separate_database_and_sqlmodel(tmp_path):
         model = Hero
         bind = other
 
-    engine, admin = make(tmp_path, allow_anonymous=True)
+    _engine, admin = make(tmp_path, allow_anonymous=True)
     admin.register(HeroView)
     with TestClient(admin.app) as client:
         csrf = token(client, "/heros/new")

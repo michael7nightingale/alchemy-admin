@@ -3,9 +3,10 @@
 import json
 import logging
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 from urllib.parse import urlencode
 
 from jinja2 import ChoiceLoader, Environment, FileSystemLoader, PackageLoader, PrefixLoader, select_autoescape
@@ -151,8 +152,13 @@ class Admin(Handlers):
         loaders.append(PrefixLoader({"alchemy_admin": PackageLoader("alchemy_admin")}))
         self.env = Environment(loader=ChoiceLoader(loaders), autoescape=select_autoescape(default=True))
         self.env.globals.update(
-            t=self.t, icons=ICON_ALIASES, cls=CLASSES, page_range=page_range,
-            colors=colors_css(primary_color), extra_css=extra_css, extra_js=extra_js,
+            t=self.t,
+            icons=ICON_ALIASES,
+            cls=CLASSES,
+            page_range=page_range,
+            colors=colors_css(primary_color),
+            extra_css=extra_css,
+            extra_js=extra_js,
         )
 
         routes: list[Any] = [Mount("/static", StaticFiles(directory=STATIC), name="static")]
@@ -184,8 +190,12 @@ class Admin(Handlers):
             routes=routes,
             middleware=[
                 Middleware(
-                    SessionMiddleware, secret_key=secret_key, session_cookie=cookie_name,
-                    same_site="lax", https_only=https_only, max_age=session_max_age,
+                    SessionMiddleware,
+                    secret_key=secret_key,
+                    session_cookie=cookie_name,
+                    same_site="lax",
+                    https_only=https_only,
+                    max_age=session_max_age,
                 ),
                 Middleware(BodyLimit, max_size=max_request_size),
             ],
@@ -233,8 +243,17 @@ class Admin(Handlers):
             added.append(view)
         return added
 
-    def add_page(self, path: str, title: str, handler: Callable, *, template: str, icon: str = "article",
-                 category: str = "", permission: Callable | None = None) -> None:
+    def add_page(
+        self,
+        path: str,
+        title: str,
+        handler: Callable,
+        *,
+        template: str,
+        icon: str = "article",
+        category: str = "",
+        permission: Callable | None = None,
+    ) -> None:
         """A custom page. ``handler(request)`` returns template context or a Response."""
         path = path.strip("/")
         self.pages[path] = Page(path, title, handler, template, icon, category, permission)
@@ -313,14 +332,28 @@ class Admin(Handlers):
         user = getattr(request.state, "admin_user", None)
         return str(user) if user else ""
 
-    def record(self, session: Any, request: Request, view: ModelView, action: str, object_id: str,
-               label: str, changes: dict | None = None) -> None:
+    def record(
+        self,
+        session: Any,
+        request: Request,
+        view: ModelView,
+        action: str,
+        object_id: str,
+        label: str,
+        changes: dict | None = None,
+    ) -> None:
         if self.audit_model is None:
             return
-        session.add(self.audit_model(
-            user=self.user_name(request)[:255], action=action[:50], view=view.slug,
-            object_id=object_id[:255], label=label[:255], changes=changes or None,
-        ))
+        session.add(
+            self.audit_model(
+                user=self.user_name(request)[:255],
+                action=action[:50],
+                view=view.slug,
+                object_id=object_id[:255],
+                label=label[:255],
+                changes=changes or None,
+            )
+        )
 
     def base(self, request: Request) -> str:
         return request.scope.get("root_path", "").rstrip("/")
@@ -358,10 +391,15 @@ class Admin(Handlers):
             csrf = session["csrf"] = secrets.token_urlsafe(32)
         signed_in = hasattr(request.state, "admin_user")
         html = self.env.get_template(template).render(
-            admin=self, request=request, base=self.base(request), csrf=csrf,
+            admin=self,
+            request=request,
+            base=self.base(request),
+            csrf=csrf,
             menu=self.menu(request) if signed_in else {},
             user=self.user_name(request) if signed_in else "",
-            current_path=request.scope["path"], flash=session.pop("flash", None), **context,
+            current_path=request.scope["path"],
+            flash=session.pop("flash", None),
+            **context,
         )
         return HTMLResponse(html, status_code=status, headers=self.headers)
 
@@ -390,6 +428,7 @@ class Admin(Handlers):
         for view in self.views.values():
             overridden = type(view).nav_badge is not ModelView.nav_badge
             if overridden and view.show_in_menu and view.has_permission(request, "view"):
+
                 def count(session: Any, view: ModelView = view) -> Any:
                     return view.nav_badge(session, request)
 

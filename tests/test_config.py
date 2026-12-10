@@ -75,7 +75,10 @@ def test_widgets_validators_and_filters(env):  # noqa: F811
 
 def test_list_column_formats():
     class Formatted(ModelView[Product]):
-        list_display = [ListColumn(Product.price, format="{:.1f}", prefix="~"), ListColumn(Product.name, sortable=False)]
+        list_display = [
+            ListColumn(Product.price, format="{:.1f}", prefix="~"),
+            ListColumn(Product.name, sortable=False),
+        ]
         fields_config = [FormField(Product.name, label="Title", required=False)]
 
     view = Formatted()

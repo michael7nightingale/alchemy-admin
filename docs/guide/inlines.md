@@ -5,7 +5,7 @@
 ```python
 class VariantInline(Inline[Variant]):
     relation = Product.variants
-    stacked = False                      # True: блок на каждую строку вместо таблицы
+    stacked = False  # True: блок на каждую строку вместо таблицы
     form_fields = [Variant.size, Variant.stock]
     fields_config = [FormField(Variant.stock, min=0, suffix="шт")]
 

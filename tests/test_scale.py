@@ -103,12 +103,26 @@ def test_nested_inlines(env):
         line_id = s.scalar(select(Line.id))
         note_id = s.scalar(select(Note.id))
 
-    bad = client.post("/orders/edit?id=1", data={**base, prefix + "_id": str(line_id), prefix + "product": "Lamp",
-                                                 note + "_id": str(note_id), note + "text": ""})
+    bad = client.post(
+        "/orders/edit?id=1",
+        data={
+            **base,
+            prefix + "_id": str(line_id),
+            prefix + "product": "Lamp",
+            note + "_id": str(note_id),
+            note + "text": "",
+        },
+    )
     assert bad.status_code in (200, 400)
-    edit = {**base, prefix + "_id": str(line_id), prefix + "product": "Desk",
-            note + "_id": str(note_id), note + "text": "heavy",
-            prefix + "inline-notes-1-_id": "", prefix + "inline-notes-1-text": "blue"}
+    edit = {
+        **base,
+        prefix + "_id": str(line_id),
+        prefix + "product": "Desk",
+        note + "_id": str(note_id),
+        note + "text": "heavy",
+        prefix + "inline-notes-1-_id": "",
+        prefix + "inline-notes-1-text": "blue",
+    }
     client.post("/orders/edit?id=1", data=edit)
     assert tree(engine) == [("Desk", ["heavy", "blue"])]
     client.post("/orders/edit?id=1", data={**base, prefix + "_id": str(line_id), prefix + "_delete": "1"})
@@ -119,13 +133,15 @@ def test_nested_inlines(env):
 
 def test_bulk_edit(env):
     client, engine, token = env
-    post = lambda **data: client.post("/orders/action", data={"csrf": token, "action": "edit_selected",  # noqa: E731
-                                                              "id": ["1", "2"], **data})
+    post = lambda **data: client.post(
+        "/orders/action", data={"csrf": token, "action": "edit_selected", "id": ["1", "2"], **data}
+    )
     assert 'name="apply-priority"' in post().text
     assert post(_confirmed="1").status_code == 400
     assert post(_confirmed="1", **{"apply-priority": "1", "bulk-priority": "x"}).status_code == 400
-    assert "Saved rows: 2" in post(_confirmed="1", **{"apply-priority": "1", "bulk-priority": "5",
-                                                      "bulk-shop": "3"}).text
+    assert (
+        "Saved rows: 2" in post(_confirmed="1", **{"apply-priority": "1", "bulk-priority": "5", "bulk-shop": "3"}).text
+    )
     with Session(engine) as s:
         orders = s.scalars(select(Order).order_by(Order.id)).all()
         assert [o.priority for o in orders[:3]] == [5, 5, 0] and [o.shop_id for o in orders[:2]] == [1, 2]
@@ -145,4 +161,9 @@ def test_relations_are_loaded_in_bulk_and_count_can_be_skipped(env):
 
 def test_plurals():
     assert [pluralize(w) for w in ("User", "Status", "Category", "Day", "Box")] == [
-        "Users", "Statuses", "Categories", "Days", "Boxes"]
+        "Users",
+        "Statuses",
+        "Categories",
+        "Days",
+        "Boxes",
+    ]

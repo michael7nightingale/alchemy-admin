@@ -4,7 +4,7 @@
 
 ```python
 file_fields = {Product.image: FileStorage("uploads", max_size=5 * 1024 * 1024)}
-file_fields = {Product.image: S3Storage("bucket", prefix="products/")}   # нужен boto3
+file_fields = {Product.image: S3Storage("bucket", prefix="products/")}  # нужен boto3
 ```
 
 В колонке хранится случайное имя файла. По умолчанию принимаются картинки и PDF, список меняется
@@ -29,6 +29,7 @@ file_fields = {Product.image: S3Storage("bucket", prefix="products/")}   # ну�
 ```python
 class AdminLog(AuditLogMixin, Base):
     __tablename__ = "admin_log"
+
 
 admin = Admin(engine, secret_key=SECRET, authenticate=check, audit_model=AdminLog)
 ```

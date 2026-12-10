@@ -61,8 +61,9 @@ def engine(tmp_path):
     engine = create_engine(f"sqlite:///{tmp_path / 'h.db'}")
     Base.metadata.create_all(engine)
     with Session(engine) as s, s.begin():
-        s.add_all([Team(id=1, name="Open"), Team(id=2, name="Hidden", secret=True),
-                   Member(id=1, name="Ann", team_id=2)])
+        s.add_all(
+            [Team(id=1, name="Open"), Team(id=2, name="Hidden", secret=True), Member(id=1, name="Ann", team_id=2)]
+        )
     return engine
 
 
@@ -122,12 +123,10 @@ def test_request_size_limit(engine, tmp_path):
     with TestClient(admin.app) as client:
         sign_in(client)
         token = csrf(client, "/members/new")
-        r = client.post("/members/new", data={"csrf": token, "name": "x"},
-                        files={"photo": ("a.png", b"0" * 5000)})
+        r = client.post("/members/new", data={"csrf": token, "name": "x"}, files={"photo": ("a.png", b"0" * 5000)})
         assert r.status_code == 413
         chunks = iter([b"name=" + b"x" * 5000])
-        r = client.post("/members/new", content=chunks,
-                        headers={"content-type": "application/x-www-form-urlencoded"})
+        r = client.post("/members/new", content=chunks, headers={"content-type": "application/x-www-form-urlencoded"})
         assert r.status_code == 413
 
 
@@ -160,8 +159,9 @@ def test_hidden_related_records_stay_hidden_and_untouched(engine, tmp_path):
         assert "Ann" not in client.get("/members?q=Hidden").text.split("<main", 1)[-1].split("</table>")[0]
         page = client.get("/members/edit?id=1").text
         tokens = dict(re.findall(r'name="(_was-[^"]+)" value="([^"]+)"', page))
-        client.post("/members/edit?id=1",
-                    data={"csrf": csrf(client, "/members/new"), "name": "Ann B", "note": "", **tokens})
+        client.post(
+            "/members/edit?id=1", data={"csrf": csrf(client, "/members/new"), "name": "Ann B", "note": "", **tokens}
+        )
         with Session(engine) as s:
             member = s.get(Member, 1)
             assert (member.name, member.team_id) == ("Ann B", 2)
@@ -172,12 +172,12 @@ def test_replaced_and_deleted_files_are_removed(engine, tmp_path):
     with TestClient(admin.app) as client:
         sign_in(client)
         token = csrf(client, "/members/new")
-        client.post("/members/new", data={"csrf": token, "name": "P", "note": ""},
-                    files={"photo": ("a.png", b"one")})
-        files = lambda: sorted(p.read_bytes() for p in storage.directory.glob("*"))  # noqa: E731
+        client.post("/members/new", data={"csrf": token, "name": "P", "note": ""}, files={"photo": ("a.png", b"one")})
+        files = lambda: sorted(p.read_bytes() for p in storage.directory.glob("*"))
         assert files() == [b"one"]
-        client.post("/members/edit?id=2", data={"csrf": token, "name": "P", "note": ""},
-                    files={"photo": ("b.png", b"two")})
+        client.post(
+            "/members/edit?id=2", data={"csrf": token, "name": "P", "note": ""}, files={"photo": ("b.png", b"two")}
+        )
         assert files() == [b"two"]
         client.post("/members/delete?id=2", data={"csrf": token})
         assert files() == []

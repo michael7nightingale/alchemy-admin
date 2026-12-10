@@ -1,5 +1,6 @@
 """List filters. Subclass ``Filter`` for custom ones."""
 
+import contextlib
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -55,10 +56,8 @@ class ChoiceFilter(Filter):
             field = column_field(self.name, view.mapper.column_attrs[self.name].columns[0])
         parsed = []
         for value in values:
-            try:
+            with contextlib.suppress(ValueError):
                 parsed.append(parse(field, value))
-            except ValueError:
-                pass
         return stmt.where(getattr(view.model, self.name).in_(parsed)) if parsed else stmt
 
 
@@ -89,7 +88,7 @@ class RangeFilter(Filter):
     def apply(self, view: Any, stmt: Select, params: Any) -> Select:
         field = view.fields[self.name]
         attr = getattr(view.model, self.name)
-        for key, is_start in zip(self.keys, (True, False)):
+        for key, is_start in zip(self.keys, (True, False), strict=False):
             raw = params.get(key, "")
             if not raw:
                 continue
@@ -118,8 +117,7 @@ class DateRangeFilter(RangeFilter):
     """Date or datetime range with quick presets."""
 
     template = "daterange"
-    presets = (("today", "Today", 0), ("7d", "Last 7 days", 6), ("30d", "Last 30 days", 29),
-               ("365d", "Last year", 364))
+    presets = (("today", "Today", 0), ("7d", "Last 7 days", 6), ("30d", "Last 30 days", 29), ("365d", "Last year", 364))
 
     @property
     def keys(self) -> list[str]:
@@ -132,7 +130,7 @@ class DateRangeFilter(RangeFilter):
             params = {self.keys[0]: start.isoformat(), self.keys[1]: date.today().isoformat()}
         field = view.fields[self.name]
         attr = getattr(view.model, self.name)
-        for key, is_start in zip(self.keys, (True, False)):
+        for key, is_start in zip(self.keys, (True, False), strict=False):
             raw = params.get(key, "")
             try:
                 day = date.fromisoformat(raw) if raw else None
@@ -194,10 +192,12 @@ class RelationFilter(Filter):
                 continue
             try:
                 parts = []
-                for column, item in zip(mapper.primary_key, raw):
+                for column, item in zip(mapper.primary_key, raw, strict=False):
                     key = mapper.get_property_by_column(column).key
                     spec = column_field(key, column)
-                    parts.append(getattr(mapper.class_, key) == (item if spec.kind in ("string", "text") else parse(spec, item)))
+                    parts.append(
+                        getattr(mapper.class_, key) == (item if spec.kind in ("string", "text") else parse(spec, item))
+                    )
                 clauses.append(and_(*parts))
             except ValueError:
                 pass
@@ -208,9 +208,15 @@ class RelationFilter(Filter):
 
 
 BY_KIND = {
-    "enum": ChoiceFilter, "boolean": BooleanFilter, "relation": RelationFilter,
-    "integer": RangeFilter, "number": RangeFilter, "decimal": RangeFilter,
-    "date": DateRangeFilter, "datetime": DateRangeFilter, "time": RangeFilter,
+    "enum": ChoiceFilter,
+    "boolean": BooleanFilter,
+    "relation": RelationFilter,
+    "integer": RangeFilter,
+    "number": RangeFilter,
+    "decimal": RangeFilter,
+    "date": DateRangeFilter,
+    "datetime": DateRangeFilter,
+    "time": RangeFilter,
     "choice": ChoiceFilter,
 }
 

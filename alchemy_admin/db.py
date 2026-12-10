@@ -5,7 +5,8 @@ For async binds they run through ``AsyncSession.run_sync``, for sync binds in a
 worker thread, so the event loop is never blocked.
 """
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from anyio import to_thread
 from sqlalchemy import Engine

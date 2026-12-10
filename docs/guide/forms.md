@@ -4,11 +4,13 @@
 
 ```python
 layout = [
-    Tab("Основное", [
-        Section("Главное", [(Product.name, Product.sku), Product.description]),
-        Section("SEO", [Product.slug], collapsible=True, collapsed=True,
-                description="Необязательно"),
-    ]),
+    Tab(
+        "Основное",
+        [
+            Section("Главное", [(Product.name, Product.sku), Product.description]),
+            Section("SEO", [Product.slug], collapsible=True, collapsed=True, description="Необязательно"),
+        ],
+    ),
     Tab("Цены", [Section(fields=[(Product.price, Product.discount)])]),
 ]
 ```
@@ -61,13 +63,14 @@ password_fields = {User.password_hash: hash_password}
 ```python
 class Money(Widget):
     input_type = "text"
-    template = None                    # или имя шаблона из templates_dir
+    template = None  # или имя шаблона из templates_dir
 
     def parse(self, raw: str) -> int | None:
         return round(float(raw) * 100) if raw else None
 
     def format(self, value) -> str:
         return "" if value is None else f"{value / 100:.2f}"
+
 
 widgets = {Product.price_cents: Money()}
 ```

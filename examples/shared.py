@@ -36,7 +36,8 @@ class Base(DeclarativeBase):
 
 
 product_tags = Table(
-    "product_tags", Base.metadata,
+    "product_tags",
+    Base.metadata,
     Column("product_id", ForeignKey("products.id"), primary_key=True),
     Column("tag_id", ForeignKey("tags.id"), primary_key=True),
 )
@@ -150,14 +151,24 @@ class ProductView(ModelView[Product]):
 
     # ---- form
     layout = [
-        Tab("General", [
-            Section("Main", [(Product.name, Product.sku), Product.description, Product.image]),
-            Section("Classification", [(Product.category, Product.tags), Product.keywords],
-                    description="Used by the catalogue and search.", collapsible=True),
-        ]),
-        Tab("Pricing", [
-            Section(fields=[(Product.price, Product.status), Product.in_stock, Product.rating, Product.created_at]),
-        ]),
+        Tab(
+            "General",
+            [
+                Section("Main", [(Product.name, Product.sku), Product.description, Product.image]),
+                Section(
+                    "Classification",
+                    [(Product.category, Product.tags), Product.keywords],
+                    description="Used by the catalogue and search.",
+                    collapsible=True,
+                ),
+            ],
+        ),
+        Tab(
+            "Pricing",
+            [
+                Section(fields=[(Product.price, Product.status), Product.in_stock, Product.rating, Product.created_at]),
+            ],
+        ),
     ]
     fields_config = [
         FormField(Product.price, suffix="$", help_text="Price in your currency.", min=0),
@@ -185,8 +196,9 @@ class ProductView(ModelView[Product]):
     @action("Duplicate", location=("row", "detail"), icon="content_copy")
     def duplicate(self, session: Session, objects: list[Product], request) -> str:
         for item in objects:
-            session.add(Product(name=f"{item.name} (copy)", price=item.price, category=item.category,
-                                tags=list(item.tags)))
+            session.add(
+                Product(name=f"{item.name} (copy)", price=item.price, category=item.category, tags=list(item.tags))
+            )
         return "Duplicated."
 
     @action("Change price", form=[ActionField("percent", "Percent", kind="number")])
@@ -236,18 +248,31 @@ def dashboard(session: Session, request) -> dict:
         "stats": [("Active catalogue value", f"{revenue or 0:,.2f}")],
         "charts": [
             ("Products by category", [(name, count) for name, count in by_category]),
-            {"title": "Catalogue by status", "type": "doughnut", "labels": [s.value for s in Status],
-             "datasets": [{"data": [
-                 session.scalar(select(func.count(Product.id)).where(Product.status == s)) for s in Status
-             ]}]},
+            {
+                "title": "Catalogue by status",
+                "type": "doughnut",
+                "labels": [s.value for s in Status],
+                "datasets": [
+                    {
+                        "data": [
+                            session.scalar(select(func.count(Product.id)).where(Product.status == s)) for s in Status
+                        ]
+                    }
+                ],
+            },
         ],
     }
 
 
 def admin_options() -> dict:
     password = os.environ.get("ADMIN_PASSWORD")
-    options = {"title": "Shop admin", "dashboard": dashboard, "audit_model": AdminLog, "language": os.environ.get("ADMIN_LANG", "en"),
-               "secret_key": os.environ.get("ADMIN_SECRET", "dev-only-change-me")}
+    options = {
+        "title": "Shop admin",
+        "dashboard": dashboard,
+        "audit_model": AdminLog,
+        "language": os.environ.get("ADMIN_LANG", "en"),
+        "secret_key": os.environ.get("ADMIN_SECRET", "dev-only-change-me"),
+    }
     if password:
         options["authenticate"] = SimpleAuth("admin", password)
     else:
@@ -266,9 +291,15 @@ def seed(session: Session) -> None:
     session.add_all([*categories, *tags])
     rng = random.Random(1)
     for i in range(1, 61):
-        session.add(Product(
-            name=f"Product {i:02d}", price=Decimal(rng.randint(100, 9999)) / 100,
-            status=rng.choice(list(Status)), in_stock=rng.random() > .3,
-            sku=f"PR-{i:03d}", rating=rng.randrange(20, 101, 5),
-            category=rng.choice(categories), tags=rng.sample(tags, rng.randint(0, 2)),
-        ))
+        session.add(
+            Product(
+                name=f"Product {i:02d}",
+                price=Decimal(rng.randint(100, 9999)) / 100,
+                status=rng.choice(list(Status)),
+                in_stock=rng.random() > 0.3,
+                sku=f"PR-{i:03d}",
+                rating=rng.randrange(20, 101, 5),
+                category=rng.choice(categories),
+                tags=rng.sample(tags, rng.randint(0, 2)),
+            )
+        )

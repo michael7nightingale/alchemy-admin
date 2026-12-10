@@ -5,7 +5,7 @@
 
 ```python
 admin = Admin(engine, secret_key=SECRET, authenticate=check_user)
-admin.auto_register(Base)      # все модели сразу
+admin.auto_register(Base)  # все модели сразу
 admin.mount(app, "/admin")
 ```
 

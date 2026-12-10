@@ -36,28 +36,55 @@ CLASSES = {
 
 _SHADES = ("50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950")
 _BASE_COLORS = (
-    "98.5% .002 247.839", "96.7% .003 264.542", "92.8% .006 264.531", "87.2% .01 258.338",
-    "70.7% .022 261.325", "55.1% .027 264.364", "44.6% .03 256.802", "37.3% .034 259.733",
-    "27.8% .033 256.848", "21% .034 264.665", "13% .028 261.692",
+    "98.5% .002 247.839",
+    "96.7% .003 264.542",
+    "92.8% .006 264.531",
+    "87.2% .01 258.338",
+    "70.7% .022 261.325",
+    "55.1% .027 264.364",
+    "44.6% .03 256.802",
+    "37.3% .034 259.733",
+    "27.8% .033 256.848",
+    "21% .034 264.665",
+    "13% .028 261.692",
 )
 _PRIMARY = (
-    "97.7% .014 308.299", "94.6% .033 307.174", "90.2% .063 306.703", "82.7% .119 306.383",
-    "71.4% .203 305.504", "62.7% .265 303.9", "55.8% .288 302.321", "49.6% .265 301.924",
-    "43.8% .218 303.724", "38.1% .176 304.987", "29.1% .149 302.717",
+    "97.7% .014 308.299",
+    "94.6% .033 307.174",
+    "90.2% .063 306.703",
+    "82.7% .119 306.383",
+    "71.4% .203 305.504",
+    "62.7% .265 303.9",
+    "55.8% .288 302.321",
+    "49.6% .265 301.924",
+    "43.8% .218 303.724",
+    "38.1% .176 304.987",
+    "29.1% .149 302.717",
 )
 # Share of the chosen color mixed with white (light shades) or black (dark shades).
-_MIX = (("white", 5), ("white", 12), ("white", 25), ("white", 45), ("white", 65), ("white", 85),
-        ("white", 100), ("black", 85), ("black", 70), ("black", 55), ("black", 40))
+_MIX = (
+    ("white", 5),
+    ("white", 12),
+    ("white", 25),
+    ("white", 45),
+    ("white", 65),
+    ("white", 85),
+    ("white", 100),
+    ("black", 85),
+    ("black", 70),
+    ("black", 55),
+    ("black", 40),
+)
 
 
 def colors_css(primary: str | None) -> str:
-    rules = [f"--color-base-{s}:oklch({c})" for s, c in zip(_SHADES, _BASE_COLORS)]
+    rules = [f"--color-base-{s}:oklch({c})" for s, c in zip(_SHADES, _BASE_COLORS, strict=False)]
     if primary is None:
-        rules += [f"--color-primary-{s}:oklch({c})" for s, c in zip(_SHADES, _PRIMARY)]
+        rules += [f"--color-primary-{s}:oklch({c})" for s, c in zip(_SHADES, _PRIMARY, strict=False)]
     else:
         rules += [
             f"--color-primary-{s}:color-mix(in oklab, {primary} {share}%, {other})"
-            for s, (other, share) in zip(_SHADES, _MIX)
+            for s, (other, share) in zip(_SHADES, _MIX, strict=False)
         ]
     for name, light, dark in (("subtle", 500, 400), ("default", 600, 300), ("important", 900, 100)):
         rules.append(f"--color-font-{name}-light:var(--color-base-{light})")
@@ -66,8 +93,13 @@ def colors_css(primary: str | None) -> str:
 
 
 ICON_ALIASES = {
-    "table": "table_rows", "users": "group", "box": "inventory_2", "tag": "sell",
-    "cart": "shopping_cart", "file": "description", "chart": "bar_chart",
+    "table": "table_rows",
+    "users": "group",
+    "box": "inventory_2",
+    "tag": "sell",
+    "cart": "shopping_cart",
+    "file": "description",
+    "chart": "bar_chart",
 }
 
 

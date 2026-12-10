@@ -20,7 +20,7 @@ def count(engine, model=Product):
 def test_actions(env):  # noqa: F811
     client, engine = env
     token = login(client)
-    post = lambda data: client.post("/admin/products/action", data={"csrf": token, **data})  # noqa: E731
+    post = lambda data: client.post("/admin/products/action", data={"csrf": token, **data})
 
     assert "Duplicated." in post({"run": "duplicate|1"}).text
     assert count(engine) == 61
@@ -44,13 +44,24 @@ def test_actions(env):  # noqa: F811
 def test_list_editable_filters_and_reorder(env):  # noqa: F811
     client, engine = env
     token = login(client)
-    data = {"csrf": token, "edit-0-_id": "1", "edit-0-price": "77.70", "edit-0-in_stock": "0",
-            "edit-1-_id": "2", "edit-1-price": "oops", "edit-1-in_stock": "1"}
+    data = {
+        "csrf": token,
+        "edit-0-_id": "1",
+        "edit-0-price": "77.70",
+        "edit-0-in_stock": "0",
+        "edit-1-_id": "2",
+        "edit-1-price": "oops",
+        "edit-1-in_stock": "1",
+    }
     assert "Enter a number." in client.post("/admin/products/bulk-update", data=data).text
     with Session(engine) as s:
         assert s.get(Product, 1).price != Decimal("77.70")  # all or nothing
-    assert "Saved rows: 1" in client.post(
-        "/admin/products/bulk-update", data={"csrf": token, "edit-0-_id": "1", "edit-0-price": "77.70"}).text
+    assert (
+        "Saved rows: 1"
+        in client.post(
+            "/admin/products/bulk-update", data={"csrf": token, "edit-0-_id": "1", "edit-0-price": "77.70"}
+        ).text
+    )
     with Session(engine) as s:
         assert s.get(Product, 1).price == Decimal("77.70")
 
@@ -73,8 +84,9 @@ def test_import_export(env):  # noqa: F811
     token = login(client)
 
     def upload(text):
-        return client.post("/admin/products/import", data={"csrf": token},
-                           files={"file": ("p.csv", text.encode(), "text/csv")})
+        return client.post(
+            "/admin/products/import", data={"csrf": token}, files={"file": ("p.csv", text.encode(), "text/csv")}
+        )
 
     exported = client.get("/admin/products/export?q=Product+0").text
     assert "Imported: 0 new, 9 updated." in upload(exported).text  # round trip
@@ -134,8 +146,14 @@ def test_saving_does_not_undo_someone_elses_changes(env):  # noqa: F811
 
     with Session(engine) as s:
         one = s.get(Product, 1)
-        mine = {"csrf": token, "name": "Mine", "price": str(one.price), "status": one.status.name,
-                "category": str(one.category_id), "tags": [str(t.id) for t in one.tags]}
+        mine = {
+            "csrf": token,
+            "name": "Mine",
+            "price": str(one.price),
+            "status": one.status.name,
+            "category": str(one.category_id),
+            "tags": [str(t.id) for t in one.tags],
+        }
     was = shown("/admin/products/edit?id=1")
     listing = client.get("/admin/products?q=Product+02").text
     row = dict(re.findall(r'name="(_was-[^"]+)" value="([^"]+)"', listing))
@@ -145,9 +163,16 @@ def test_saving_does_not_undo_someone_elses_changes(env):  # noqa: F811
         s.get(Product, 1).price = Decimal("999")
         s.get(Product, 2).price = Decimal("888")
     client.post("/admin/products/edit?id=1", data={**mine, **was})
-    client.post("/admin/products/bulk-update", data={
-        "csrf": token, "edit-0-_id": "2", "edit-0-in_stock": "0", "edit-0-price": stale_price, **row,
-    })
+    client.post(
+        "/admin/products/bulk-update",
+        data={
+            "csrf": token,
+            "edit-0-_id": "2",
+            "edit-0-in_stock": "0",
+            "edit-0-price": stale_price,
+            **row,
+        },
+    )
     with Session(engine) as s:
         assert (s.get(Product, 1).name, s.get(Product, 1).price) == ("Mine", Decimal("999"))
         assert s.get(Product, 2).price == Decimal("888")

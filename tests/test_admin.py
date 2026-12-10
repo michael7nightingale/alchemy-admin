@@ -15,7 +15,6 @@ from alchemy_admin import Admin, SimpleAuth
 from examples.shared import (
     AdminLog,
     Base,
-    Category,
     CategoryView,
     Product,
     ProductView,
@@ -25,7 +24,6 @@ from examples.shared import (
     dashboard,
     seed,
 )
-
 
 # Set to e.g. postgresql+asyncpg://user@/db?host=/tmp/sock to run everything on PostgreSQL too.
 POSTGRES = os.environ.get("ADMIN_TEST_POSTGRES")
@@ -47,8 +45,9 @@ def env(request, tmp_path):
     is_async = request.param.endswith("async")
     url = POSTGRES if postgres else f"sqlite+aiosqlite:///{path}"
     bind = create_async_engine(url) if is_async else sync
-    admin = Admin(bind, secret_key="test", authenticate=SimpleAuth("admin", "pw"), dashboard=dashboard,
-                  audit_model=AdminLog)
+    admin = Admin(
+        bind, secret_key="test", authenticate=SimpleAuth("admin", "pw"), dashboard=dashboard, audit_model=AdminLog
+    )
     admin.register(ProductView, CategoryView, TagView)
     if is_async:
         app = FastAPI()
@@ -104,8 +103,16 @@ def test_pages(env):
 def test_crud_and_actions(env):
     client, engine = env
     token = login(client)
-    data = {"csrf": token, "name": "<b>Lamp</b>", "price": "-1", "status": "ACTIVE",
-            "in_stock": ["0", "1"], "category": "2", "tags": ["1", "2"], "description": ""}
+    data = {
+        "csrf": token,
+        "name": "<b>Lamp</b>",
+        "price": "-1",
+        "status": "ACTIVE",
+        "in_stock": ["0", "1"],
+        "category": "2",
+        "tags": ["1", "2"],
+        "description": "",
+    }
     r = client.post("/admin/products/new", data=data)
     assert r.status_code == 400 and "cannot be negative" in r.text
 
@@ -147,8 +154,12 @@ PRODUCT = {"name": "Chair", "price": "5", "status": "ACTIVE", "in_stock": "1", "
 
 def variant(index, row_id="", size="", stock="0", **extra):
     prefix = f"inline-variants-{index}-"
-    return {prefix + "_id": row_id, prefix + "size": size, prefix + "stock": stock,
-            **{prefix + k: v for k, v in extra.items()}}
+    return {
+        prefix + "_id": row_id,
+        prefix + "size": size,
+        prefix + "stock": stock,
+        **{prefix + k: v for k, v in extra.items()},
+    }
 
 
 def test_inlines(env):
@@ -166,14 +177,14 @@ def test_inlines(env):
     bad = client.post(edit, data={"csrf": token, **PRODUCT, **variant(0, str(vid), "M", "x")})
     assert bad.status_code == 400 and 'value="M"' in bad.text
 
-    client.post(edit, data={"csrf": token, **PRODUCT, **variant(0, str(vid), "M", "4"),
-                            **variant(1, size="L", stock="1")})
+    client.post(
+        edit, data={"csrf": token, **PRODUCT, **variant(0, str(vid), "M", "4"), **variant(1, size="L", stock="1")}
+    )
     with Session(engine) as s:
         assert [v.size for v in s.get(Product, pid).variants] == ["M", "L"]
 
     # A row belonging to another product cannot be edited through this one.
-    other = client.post("/admin/products/edit?id=1",
-                        data={"csrf": token, **PRODUCT, **variant(0, str(vid), "HACK")})
+    other = client.post("/admin/products/edit?id=1", data={"csrf": token, **PRODUCT, **variant(0, str(vid), "HACK")})
     assert other.status_code == 400
     client.post(edit, data={"csrf": token, **PRODUCT, **variant(0, str(vid), "M", "4", _delete="1")})
     with Session(engine) as s:
