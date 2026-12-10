@@ -1,16 +1,49 @@
 [project]
 name = "alchemy-admin"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Modern admin panel for SQLAlchemy 2 (sync/async) on FastAPI and Litestar"
 readme = "README.md"
-license = "MIT"
+license = "MIT AND OFL-1.1 AND Apache-2.0"
+license-files = [
+    "LICENSE", "THIRD_PARTY_NOTICES.md", "alchemy_admin/static/unfold/LICENSE.md",
+    "alchemy_admin/static/unfold/fonts/*/LICENSE.txt", "alchemy_admin/static/vendor/NOTICE.md",
+]
+authors = [{name = "alchemy-admin contributors"}]
+keywords = ["admin", "sqlalchemy", "fastapi", "litestar", "starlette", "asgi"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: AsyncIO",
+    "Framework :: FastAPI",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Database :: Front-Ends",
+    "Typing :: Typed",
+]
 requires-python = ">=3.10"
-dependencies = ["sqlalchemy>=2.0", "starlette>=0.37", "jinja2>=3.1", "python-multipart>=0.0.9", "itsdangerous>=2.1", "anyio>=4"]
+dependencies = ["sqlalchemy[asyncio]>=2.0.25", "starlette>=0.46", "jinja2>=3.1", "python-multipart>=0.0.18", "itsdangerous>=2.1", "anyio>=4"]
 
 [project.optional-dependencies]
+fastapi = ["fastapi"]
+litestar = ["litestar>=2"]
+redis = ["redis>=5"]
 s3 = ["boto3"]
 docs = ["zensical", "mkdocstrings[python]"]
-dev = ["fastapi", "litestar", "aiosqlite", "greenlet", "uvicorn", "httpx", "pytest", "sqlmodel", "asyncpg", "psycopg[binary]", "aiomysql", "pymysql", "cryptography", "playwright", "redis", "ruff", "mypy", "pytest-cov"]
+dev = ["fastapi", "litestar", "aiosqlite", "greenlet", "uvicorn", "httpx", "pytest", "sqlmodel", "asyncpg", "psycopg[binary]", "aiomysql", "pymysql", "cryptography", "playwright", "redis", "ruff", "pre-commit", "mypy", "pytest-cov"]
+
+[tool.hatch.version]
+path = "alchemy_admin/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["alchemy_admin"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "alchemy_admin", "docs", "examples", "tests", "scripts", "mkdocs.yml", "*.md", "LICENSE",
+]
 
 [build-system]
 requires = ["hatchling"]

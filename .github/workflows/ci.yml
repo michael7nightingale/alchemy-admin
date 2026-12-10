@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: {python-version: "3.12"}
+      - run: uv venv && uv pip install -e ".[dev,docs]"
+      - run: .venv/bin/ruff check . && .venv/bin/ruff format --check .
+      - run: .venv/bin/mypy
+      - run: .venv/bin/zensical build --clean
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+        sqlalchemy: ["sqlalchemy>=2.0.25,<2.1", "sqlalchemy>=2.1"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: {python-version: "${{ matrix.python }}"}
+      - run: uv venv && uv pip install -e ".[dev]" "${{ matrix.sqlalchemy }}"
+      - run: .venv/bin/python -m pytest
+
+  lowest-versions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: {python-version: "3.12"}
+      - run: uv venv && uv pip install -e ".[dev]" "sqlalchemy[asyncio]==2.0.25" "starlette==0.46.*" "python-multipart==0.0.18" "fastapi==0.115.12"
+      - run: .venv/bin/python -m pytest
+
+  servers:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: {POSTGRES_PASSWORD: test, POSTGRES_DB: test}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 20
+      mysql:
+        image: mysql:8.4
+        env: {MYSQL_ROOT_PASSWORD: test, MYSQL_DATABASE: test}
+        ports: ["3306:3306"]
+        options: --health-cmd "mysqladmin ping -ptest" --health-interval 5s --health-retries 30
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      ADMIN_TEST_POSTGRES: postgresql+asyncpg://postgres:test@localhost:5432/test
+      ADMIN_TEST_MYSQL: mysql+aiomysql://root:test@127.0.0.1:3306/test
+      ADMIN_TEST_REDIS: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: {python-version: "3.12"}
+      - run: uv venv && uv pip install -e ".[dev]"
+      - run: .venv/bin/playwright install --with-deps chromium
+      - run: .venv/bin/python -m pytest --cov=alchemy_admin --cov-fail-under=85
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with: {python-version: "3.12"}
+      - run: uv build
+      - run: uv venv /tmp/clean && VIRTUAL_ENV=/tmp/clean uv pip install dist/*.whl httpx
+      - run: /tmp/clean/bin/python scripts/smoke.py
