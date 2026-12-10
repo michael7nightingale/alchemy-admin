@@ -10,7 +10,7 @@ dependencies = ["sqlalchemy>=2.0", "starlette>=0.37", "jinja2>=3.1", "python-mul
 [project.optional-dependencies]
 s3 = ["boto3"]
 docs = ["zensical", "mkdocstrings[python]"]
-dev = ["fastapi", "litestar", "aiosqlite", "greenlet", "uvicorn", "httpx", "pytest", "sqlmodel", "asyncpg", "psycopg[binary]", "mypy", "pytest-cov"]
+dev = ["fastapi", "litestar", "aiosqlite", "greenlet", "uvicorn", "httpx", "pytest", "sqlmodel", "asyncpg", "psycopg[binary]", "aiomysql", "pymysql", "cryptography", "playwright", "redis", "ruff", "mypy", "pytest-cov"]
 
 [build-system]
 requires = ["hatchling"]

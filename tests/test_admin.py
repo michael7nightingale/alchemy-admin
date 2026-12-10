@@ -25,17 +25,24 @@ from examples.shared import (
     seed,
 )
 
-# Set to e.g. postgresql+asyncpg://user@/db?host=/tmp/sock to run everything on PostgreSQL too.
-POSTGRES = os.environ.get("ADMIN_TEST_POSTGRES")
-STACKS = ["fastapi-async", "litestar-sync"] + (["postgres-async", "postgres-sync"] if POSTGRES else [])
+# Run the same tests against real servers (the database is wiped), for example:
+#   ADMIN_TEST_POSTGRES=postgresql+asyncpg://user:pass@localhost/test
+#   ADMIN_TEST_MYSQL=mysql+aiomysql://user:pass@localhost/test
+SERVERS = {"postgres": os.environ.get("ADMIN_TEST_POSTGRES"), "mysql": os.environ.get("ADMIN_TEST_MYSQL")}
+SYNC_DRIVERS = {"+asyncpg": "+psycopg", "+aiomysql": "+pymysql"}
+STACKS = ["fastapi-async", "litestar-sync"]
+STACKS += [f"{name}-{mode}" for name, url in SERVERS.items() if url for mode in ("async", "sync")]
 
 
 @pytest.fixture(params=STACKS)
 def env(request, tmp_path):
     path = tmp_path / "test.db"
-    postgres = request.param.startswith("postgres")
-    if postgres:
-        sync = create_engine(POSTGRES.replace("+asyncpg", "+psycopg"))
+    server = SERVERS.get(request.param.partition("-")[0])
+    if server:
+        sync_url = server
+        for async_driver, sync_driver in SYNC_DRIVERS.items():
+            sync_url = sync_url.replace(async_driver, sync_driver)
+        sync = create_engine(sync_url)
         Base.metadata.drop_all(sync)
     else:
         sync = create_engine(f"sqlite:///{path}")
@@ -43,7 +50,7 @@ def env(request, tmp_path):
     with Session(sync) as s, s.begin():
         seed(s)
     is_async = request.param.endswith("async")
-    url = POSTGRES if postgres else f"sqlite+aiosqlite:///{path}"
+    url = server or f"sqlite+aiosqlite:///{path}"
     bind = create_async_engine(url) if is_async else sync
     admin = Admin(
         bind, secret_key="test", authenticate=SimpleAuth("admin", "pw"), dashboard=dashboard, audit_model=AdminLog
