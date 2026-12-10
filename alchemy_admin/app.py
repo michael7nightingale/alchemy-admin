@@ -1,6 +1,7 @@
 """The ``Admin`` object: configuration, registration, mounting and shared request helpers."""
 
 import json
+import logging
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,10 +22,12 @@ from .auth import AnonymousAuth, AuthBackend, PasswordAuth, SimpleAuth  # noqa: 
 from .db import Database
 from .handlers import Handlers
 from .i18n import LANGUAGES
+from .security import BodyLimit, MemoryRateLimiter, RateLimiter, SessionStore
 from .storage import FileStorage
 from .theme import CLASSES, ICON_ALIASES, colors_css, page_range
 from .views import ModelView, default_label
 
+logger = logging.getLogger("alchemy_admin")
 STATIC = Path(__file__).parent / "static"
 RESERVED = ("login", "logout", "static", "assets", "search", "pages")
 CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'"
@@ -68,6 +71,11 @@ class Admin(Handlers):
         environment: tuple[str, str] | None = None,
         audit_model: type | None = None,
         logo: str | None = None,
+        load_user: Callable | None = None,
+        rate_limiter: RateLimiter | None = None,
+        session_store: SessionStore | None = None,
+        max_request_size: int = 25 * 1024 * 1024,
+        show_database_errors: bool = False,
     ):
         """
         Args:
@@ -94,16 +102,26 @@ class Admin(Handlers):
             environment: header badge, e.g. ``("Production", "red")``.
             audit_model: a model using ``AuditLogMixin`` to record history.
             logo: image URL for the sidebar.
+            load_user: ``(identity) -> user | None`` checked on every request; None signs out.
+            rate_limiter: login attempt counter; per process by default.
+            session_store: server-side sessions that ``revoke`` can end.
+            max_request_size: largest accepted request body in bytes.
+            show_database_errors: show driver messages to admin users (they may reveal data).
         """
         if auth_backend is None:
             if authenticate is not None:
-                auth_backend = PasswordAuth(authenticate)
+                auth_backend = PasswordAuth(authenticate, load_user)
             elif allow_anonymous:
                 auth_backend = AnonymousAuth()
             else:
                 raise ValueError("pass authenticate=..., auth_backend=... or allow_anonymous=True")
         if not secret_key:
             raise ValueError("secret_key must not be empty")
+        if len(secret_key) < 32:
+            logger.warning("secret_key is shorter than 32 characters; use a long random value in production")
+        self.session_store = session_store
+        self.session_max_age = session_max_age
+        self.show_database_errors = show_database_errors
         self.db = Database(bind)
         self.auth = auth_backend
         self.title = title
@@ -111,8 +129,7 @@ class Admin(Handlers):
         self.language = language
         self.strings = {**LANGUAGES.get(language, {}), **(translations or {})}
         self.max_login_attempts = max_login_attempts
-        self.lockout_seconds = lockout_seconds
-        self._failures: dict[str, list[float]] = {}
+        self.rate_limiter = rate_limiter or MemoryRateLimiter(lockout_seconds)
         self.audit_model = audit_model
         self.environment = environment
         self.logo = logo
@@ -169,7 +186,8 @@ class Admin(Handlers):
                 Middleware(
                     SessionMiddleware, secret_key=secret_key, session_cookie=cookie_name,
                     same_site="lax", https_only=https_only, max_age=session_max_age,
-                )
+                ),
+                Middleware(BodyLimit, max_size=max_request_size),
             ],
             exception_handlers={HTTPException: self.on_http_error},  # type: ignore[dict-item]
         )
@@ -244,6 +262,31 @@ class Admin(Handlers):
         return admin_app
 
     # ---- shared helpers ---------------------------------------------------
+
+    def _uses_sessions(self) -> bool:
+        own_login = self.auth.login_url is None and not isinstance(self.auth, AnonymousAuth)
+        return self.session_store is not None and own_login
+
+    async def revoke(self, identity: str) -> None:
+        """Sign a user out everywhere. Needs ``session_store``."""
+        if self.session_store is None:
+            raise RuntimeError("pass session_store=... to be able to revoke sessions")
+        await self.session_store.revoke(identity)
+
+    def visible(self, session: Any, request: Request, items: list) -> list:
+        """Related records the user may see, according to ``get_query`` of their view."""
+        result = []
+        for item in items:
+            view = self.view_for(type(item))
+            if view is None or not view.restricted:
+                result.append(item)
+                continue
+            key = (view.slug, view.object_id(item))
+            if key not in request.state.visible:
+                request.state.visible[key] = view.get_object(session, request, key[1]) is not None
+            if request.state.visible[key]:
+                result.append(item)
+        return result
 
     def view_for(self, model: type) -> ModelView | None:
         return next((v for v in self.views.values() if v.model is model), None)
@@ -330,8 +373,15 @@ class Admin(Handlers):
 
     async def require_user(self, request: Request) -> None:
         user = await self.auth.current_user(request)
+        if user is not None and self._uses_sessions():
+            session_id = request.session.get("sid", "")
+            if await self.session_store.get(session_id) != request.session.get("user"):  # type: ignore[union-attr]
+                user = None
         if user is None:
             raise HTTPException(401)
+        request.state.orphans = []
+        request.state.conflicts = set()
+        request.state.visible = {}
         request.state.admin_user = user
         request.state.badges = {}
         for view in self.views.values():

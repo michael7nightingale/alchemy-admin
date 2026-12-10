@@ -31,7 +31,12 @@ RU = {
     "You do not have permission to edit": "Нет прав на редактирование",
     "Unknown or forbidden action": "Неизвестное или запрещённое действие",
     "The form has expired. Reload the page and try again.": "Форма устарела. Обновите страницу.",
-    "Add row": "Добавить строку", "Type and press Enter": "Введите и нажмите Enter",
+    "Add row": "Добавить строку",
+    "Changed by someone else, now: {value}. Save again to overwrite.":
+        "Изменено другим пользователем, сейчас: {value}. Сохраните ещё раз, чтобы перезаписать.",
+    "The database rejected the change. A value may already exist or be required.":
+        "База данных отклонила изменение: возможно, значение уже есть или обязательно.",
+    "The request is too large": "Слишком большой запрос", "Type and press Enter": "Введите и нажмите Enter",
     "Today": "Сегодня", "Last 7 days": "7 дней", "Last 30 days": "30 дней", "Last year": "Год",
     "Empty": "Пусто", "Filled": "Заполнено", "Changed rows: {n}": "Изменено строк: {n}",
     "Saved rows: {n}": "Сохранено строк: {n}", "Order saved.": "Порядок сохранён.", "Wrong value.": "Неверное значение.",

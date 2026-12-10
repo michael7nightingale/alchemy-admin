@@ -4,7 +4,7 @@ import hashlib
 import re
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy.orm import Session, with_parent
+from sqlalchemy.orm import Session, object_session, with_parent
 
 from .fields import parse, to_input
 
@@ -46,7 +46,13 @@ class FormMixin:
         field = self.fields[name]
         return field.readonly or name in self.readonly_fields or (not created and name in self.pk_names)
 
-    def form_values(self, obj: Any, only: list[str] | None = None) -> dict[str, Any]:
+    def forget_files(self, request: Any, obj: Any, names: Any = None) -> None:
+        """Queue stored files of ``obj`` for deletion after the commit."""
+        for name, storage in self.file_fields.items():
+            if (names is None or name in names) and storage.delete_orphaned and (stored := getattr(obj, name)):
+                request.state.orphans.append((storage, stored))
+
+    def form_values(self, obj: Any, only: list[str] | None = None, request: Any = None) -> dict[str, Any]:
         """Initial widget values: strings, or lists of options for relations."""
         values: dict[str, Any] = {}
         for name in only or self.form_fields:
@@ -54,7 +60,10 @@ class FormMixin:
             value = getattr(obj, name) if obj is not None else None
             if field.kind == "relation":
                 items = value if field.multiple else [value]
-                values[name] = [self.option(i) for i in (items or []) if i is not None]
+                found = [i for i in (items or []) if i is not None]
+                if request is not None and obj is not None:
+                    found = self.admin.visible(object_session(obj), request, found)
+                values[name] = [self.option(i) for i in found]
             else:
                 if obj is None:
                     attr = self.mapper.column_attrs.get(name)
@@ -87,7 +96,7 @@ class FormMixin:
                 prefix: str = "", only: list[str] | None = None) -> tuple[dict, dict]:
         """Validate submitted values. Returns ``(changes, errors)`` without touching ``obj``."""
         created = obj is None
-        initial = None if created else self.form_values(obj)
+        initial = None if created else self.form_values(obj, request=request)
         data: dict[str, Any] = {}
         errors: dict[str, str] = {}
         required_text = self.t("This field is required.")
@@ -100,8 +109,19 @@ class FormMixin:
                 shown = form.get("_was-" + key) if not created else None
                 if shown:
                     submitted = form.getlist(key) if field.kind == "relation" else form.get(key)
-                    if submitted is not None and fingerprint(field, submitted) == shown:
-                        continue
+                    if submitted is not None:
+                        mine = fingerprint(field, submitted)
+                        if mine == shown:
+                            continue
+                        current = fingerprint(field, initial[name])
+                        if current != shown and current != mine:
+                            request.state.conflicts.add(key)
+                            now = initial[name]
+                            if field.kind == "relation":
+                                now = ", ".join(item["label"] for item in now)
+                            errors[key] = self.t("Changed by someone else, now: {value}. Save again to overwrite.",
+                                                 value=str(now)[:100] or "-")
+                            continue
                 if field.kind == "relation":
                     ids = [i for i in form.getlist(key) if i]
                     if initial is not None and ids == [o["id"] for o in initial[name]]:
@@ -110,6 +130,10 @@ class FormMixin:
                     if required and not related:
                         errors[key] = required_text
                     elif field.multiple:
+                        if obj is not None:  # keep links to records this user cannot see
+                            current_items = list(getattr(obj, name))
+                            seen = self.admin.visible(session, request, current_items)
+                            related += [i for i in current_items if i not in seen and i not in related]
                         collection = self.mapper.relationships[name].collection_class
                         data[name] = set(related) if collection is set else related
                     else:
@@ -216,6 +240,8 @@ class FormMixin:
                 changes[inline.name_plural] = ["", self.t("Changed rows: {n}", n=len(rows))]
         if created:
             obj = self.model()
+        else:
+            self.forget_files(request, obj, data)
         for name, value in data.items():
             setattr(obj, name, value)
         self.before_save(session, obj, data, created, request)
@@ -251,6 +277,7 @@ class FormMixin:
         if errors:
             raise ValidationError(errors)
         for obj, data in pending:
+            self.forget_files(request, obj, data)
             changes = self.describe_changes(obj, data)
             for name, value in data.items():
                 setattr(obj, name, value)

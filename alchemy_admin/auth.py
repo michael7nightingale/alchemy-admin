@@ -36,8 +36,15 @@ class AuthBackend:
 class PasswordAuth(AuthBackend):
     """Wraps ``(username, password) -> bool | str``, sync or async."""
 
-    def __init__(self, check: Callable):
+    def __init__(self, check: Callable, load_user: Callable | None = None):
         self.check = check
+        self.load_user = load_user
+
+    async def current_user(self, request: Request) -> Any:
+        identity = request.session.get("user")
+        if identity is None or self.load_user is None:
+            return identity
+        return await call(self.load_user, identity)  # None signs the user out
 
     async def authenticate(self, request: Request, username: str, password: str) -> str | None:
         result = await call(self.check, username, password)

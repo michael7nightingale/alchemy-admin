@@ -5,7 +5,7 @@
 
 import inspect
 import json
-import time
+import logging
 from datetime import date
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode
@@ -23,11 +23,30 @@ from .forms import ValidationError, fingerprint
 from .storage import IMAGES
 from .views import ModelView
 
+logger = logging.getLogger("alchemy_admin")
+
 
 class Handlers:
     if TYPE_CHECKING:  # attributes come from Admin
 
         def __getattr__(self, name: str) -> Any: ...
+
+    def database_error(self, exc: SQLAlchemyError) -> str:
+        """Log the details; show them only if configured to."""
+        logger.warning("database error: %s", exc, exc_info=True)
+        if isinstance(exc, IntegrityError):
+            if self.show_database_errors:
+                return self.t("The database rejected the change: {error}", error=exc.orig)
+            return self.t("The database rejected the change. A value may already exist or be required.")
+        return self.t("Could not save because of a database error.")
+
+    async def delete_orphans(self, request: Request) -> None:
+        """Remove replaced files, only once the transaction is committed."""
+        for storage, name in getattr(request.state, "orphans", []):
+            try:
+                await call(storage.delete, name)
+            except Exception:
+                logger.exception("could not delete file %s", name)
 
     # ---- auth and dashboard -----------------------------------------------
 
@@ -39,27 +58,34 @@ class Handlers:
             form = await self.checked_form(request)
             username, password = str(form.get("username", "")), str(form.get("password", ""))
             client = request.client.host if request.client else ""
-            since = time.monotonic() - self.lockout_seconds
-            # ponytail: per-process memory; put a shared limiter in front when running many workers
-            recent = [x for x in self._failures.get(client, []) if x > since]
-            if len(recent) >= self.max_login_attempts:
+            account = f"{client}|{username.casefold()}"
+            # Per account first, then a wider limit per address against password spraying.
+            allowed = await self.rate_limiter.hit(account, self.max_login_attempts)
+            if allowed:
+                allowed = await self.rate_limiter.hit(client, self.max_login_attempts * 10)
+            if not allowed:
+                logger.warning("login blocked by rate limit: user=%r address=%s", username, client)
                 return self.render(request, "login.html", 429, error=self.t("Too many attempts. Try again later."))
-            # Reserve the attempt before awaiting, so parallel requests cannot slip past the limit.
-            self._failures[client] = recent + [time.monotonic()]
             identity = await self.auth.authenticate(request, username, password)
             if identity:
-                self._failures.pop(client, None)
+                logger.info("login: user=%r address=%s", identity, client)
+                await self.rate_limiter.reset(account)
                 request.session.clear()
                 request.session["user"] = identity
+                if self.session_store is not None:
+                    request.session["sid"] = await self.session_store.create(identity, self.session_max_age)
                 target = request.query_params.get("next", "")
                 if target.startswith(self.base(request) + "/") and not target.startswith("//"):
                     return RedirectResponse(target, status_code=303)
                 return self.redirect(request, "/")
+            logger.warning("failed login: user=%r address=%s", username, client)
             error, status = self.t("Wrong username or password."), 401
         return self.render(request, "login.html", status, error=error)
 
     async def logout(self, request: Request) -> Response:
         await self.checked_form(request)
+        if self.session_store is not None:
+            await self.session_store.delete(request.session.get("sid", ""))
         request.session.clear()
         return self.redirect(request, "/login")
 
@@ -173,8 +199,8 @@ class Handlers:
             count = await view.db.run(lambda s: view.update_rows(s, request, form))
         except ValidationError as exc:
             return self.redirect(request, back, "; ".join(exc.errors.values()), "error")
-        except SQLAlchemyError:
-            return self.redirect(request, back, self.t("Could not save because of a database error."), "error")
+        except SQLAlchemyError as exc:
+            return self.redirect(request, back, self.database_error(exc), "error")
         if count:
             ids = [form[k] for k in form if k.startswith("edit-") and k.endswith("-_id")]
             await view.after_commit(request, "update", ids)
@@ -213,14 +239,15 @@ class Handlers:
             except ValidationError as exc:
                 errors = exc.errors
             except IntegrityError as exc:
-                errors = {"": self.t("The database rejected the change: {error}", error=exc.orig)}
-            except SQLAlchemyError:
-                errors = {"": self.t("Could not save because of a database error.")}
+                errors = {"": self.database_error(exc)}
+            except SQLAlchemyError as exc:
+                errors = {"": self.database_error(exc)}
             finally:
                 if not saved:  # do not leave orphaned uploads behind
                     for storage, name in written:
                         storage.delete(name)
             if saved:
+                await self.delete_orphans(request)
                 await view.after_commit(request, "create" if created else "update", [new_id])
                 message = self.t("{name} created." if created else "{name} saved.", name=view.name)
                 if form.get("_continue"):
@@ -232,7 +259,7 @@ class Handlers:
         root = f"{self.base(request)}/{view.slug}"
 
         def widgets(target: ModelView, values: dict, locked: bool, new: bool, prefix: str,
-                    inline: str = "", row_id: str = "") -> list:
+                    inline: str = "", row_id: str = "", current: dict | None = None) -> list:
             items = []
             scope = f"{root}/inline/{inline}" if inline else root
             for name in target.form_fields:
@@ -246,6 +273,9 @@ class Handlers:
                 if not new and field.kind not in ("file", "password"):
                     # after a failed save keep the token of the first rendering
                     was = form.get("_was-" + key, "") if form is not None else fingerprint(field, values[name])
+                    if key in request.state.conflicts and current is not None:
+                        # saving again is a deliberate overwrite of the value shown in the message
+                        was = fingerprint(field, current[name])
                 items.append({
                     "was": was,
                     "field": field, "name": key, "value": values[name], "file_url": file_url,
@@ -262,10 +292,11 @@ class Handlers:
                 obj = view.get_object(session, request, object_id)
                 if obj is None:
                     raise HTTPException(404, "Record not found")
-            values = view.form_values(obj)
+            values = view.form_values(obj, request=request)
+            current = dict(values)
             if form is not None:
                 view.refill(session, request, values, form, created)
-            main = widgets(view, values, not editable, created, "")
+            main = widgets(view, values, not editable, created, "", current=current)
             for widget in main:
                 if widget["field"].style == "checkboxes":
                     related = view.related_view(widget["field"].target)
@@ -281,24 +312,28 @@ class Handlers:
                 can_add = editable and inline.has_permission(request, "create")
 
                 def row(index: str, row_id: str, row_values: dict, locked: bool, new: bool,
-                        delete: bool = False) -> dict:
+                        delete: bool = False, current: dict | None = None) -> dict:
                     prefix = f"inline-{inline.relation}-{index}-"
                     return {"prefix": prefix, "id": row_id, "delete": delete,
-                            "widgets": widgets(inline, row_values, locked, new, prefix, inline.relation, row_id)}
+                            "widgets": widgets(inline, row_values, locked, new, prefix, inline.relation, row_id,
+                                               current)}
 
                 existing = {inline.object_id(c): c for c in inline.children(session, request, obj)}
                 rows = []
                 if form is None:
                     for i, (row_id, child) in enumerate(existing.items()):
-                        rows.append(row(str(i), row_id, inline.form_values(child), not can_edit, False))
+                        rows.append(row(str(i), row_id, inline.form_values(child, request=request),
+                                        not can_edit, False))
                 else:
                     for i in inline.row_indexes(form):
                         prefix = f"inline-{inline.relation}-{i}-"
                         child = existing.get(form[prefix + "_id"])
                         new = child is None
-                        filled = inline.refill(session, request, inline.form_values(child), form, new, prefix)
+                        stored = inline.form_values(child, request=request)
+                        filled = inline.refill(session, request, dict(stored), form, new, prefix)
                         rows.append(row(i, "" if new else form[prefix + "_id"], filled,
-                                        not (can_add if new else can_edit), new, bool(form.get(prefix + "_delete"))))
+                                        not (can_add if new else can_edit), new, bool(form.get(prefix + "_delete")),
+                                        stored))
                 inlines.append({
                     "name": inline.relation, "title": inline.name_plural, "rows": rows, "stacked": inline.stacked,
                     "blank": row("__i__", "", inline.form_values(None), False, True),
@@ -423,9 +458,12 @@ class Handlers:
         except ValidationError as exc:
             return self.redirect(request, back, "; ".join(exc.errors.values()), "error")
         except IntegrityError:
+            logger.info("action %s on %s hit a constraint", name, view.slug, exc_info=True)
             return self.redirect(request, back, self.t("Other records still depend on this one."), "error")
         except SQLAlchemyError:
+            logger.exception("action %s on %s failed", name, view.slug)
             return self.redirect(request, back, self.t("The action failed with a database error."), "error")
+        await self.delete_orphans(request)
         await view.after_commit(request, "delete" if name == "delete_selected" else name, [str(i) for i in ids])
         if isinstance(result, Response):
             return result
@@ -460,10 +498,8 @@ class Handlers:
                 error = "; ".join(exc.errors.values())
             except UnicodeDecodeError:
                 error = self.t("The file must be UTF-8.")
-            except IntegrityError as exc:
-                error = self.t("The database rejected the change: {error}", error=exc.orig)
-            except SQLAlchemyError:
-                error = self.t("Could not save because of a database error.")
+            except SQLAlchemyError as exc:
+                error = self.database_error(exc)
             else:
                 await view.after_commit(request, "import", [])
                 message = self.t("Imported: {created} new, {updated} updated.", created=created, updated=updated)

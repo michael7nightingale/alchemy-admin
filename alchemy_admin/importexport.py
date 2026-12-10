@@ -21,8 +21,8 @@ def _csv_safe(value: str) -> str:
     return value
 
 
-def _export_value(view: ModelView, obj: Any, name: str) -> str:
-    cell = view._cell(obj, name)  # raw values, so that a file can be imported back
+def _export_value(view: ModelView, obj: Any, name: str, request: Any) -> str:
+    cell = view._cell(obj, name, request)  # raw values, so that a file can be imported back
     if cell["kind"] == "boolean":
         return "true" if cell["value"] else "false"
     if cell["kind"] == "chips":
@@ -36,7 +36,7 @@ def export(view: ModelView, session: Session, request: Any, params: Any, fmt: st
     if view.can_import:  # include the key so the file can be re-imported as updates
         names = [n for n in view.pk_names if n not in names] + list(names)
     objects = session.scalars(stmt.limit(view.export_limit)).unique()
-    rows = [[_export_value(view, obj, n) for n in names] for obj in objects]
+    rows = [[_export_value(view, obj, n, request) for n in names] for obj in objects]
     if fmt == "json":
         return json.dumps([dict(zip(names, row)) for row in rows], ensure_ascii=False, indent=2)
     buffer = io.StringIO()

@@ -14,8 +14,8 @@ from dataclasses import replace
 from types import MappingProxyType
 from typing import Any, Callable, Generic, Mapping, Sequence, TypeVar, get_args, get_origin
 
-from sqlalchemy import Select, String, cast, func, inspect, or_, select
-from sqlalchemy.orm import Session, with_parent
+from sqlalchemy import Select, String, and_, cast, func, inspect, or_, select
+from sqlalchemy.orm import Session, object_session, with_parent
 from sqlalchemy.orm.attributes import QueryableAttribute
 
 from .config import (
@@ -372,6 +372,11 @@ class ModelView(FormMixin, Generic[ModelT]):
         """A small counter next to the menu item."""
         return None
 
+    @property
+    def restricted(self) -> bool:
+        """Whether ``get_query`` was overridden, so related records must be checked."""
+        return type(self).get_query is not ModelView.get_query
+
     def has_permission(self, request: Any, permission: str) -> bool:
         return getattr(self, f"can_{permission}", False)
 
@@ -417,6 +422,7 @@ class ModelView(FormMixin, Generic[ModelT]):
     def delete_selected(self, session: Session, objects: list, request: Any) -> str:
         for obj in objects:
             self.before_delete(session, obj, request)
+            self.forget_files(request, obj)
             self.admin.record(session, request, self, "delete", self.object_id(obj), self.label(obj))
             session.delete(obj)
         return self.t("Deleted: {n}", n=len(objects))
@@ -462,22 +468,26 @@ class ModelView(FormMixin, Generic[ModelT]):
 
     # ---- list -------------------------------------------------------------
 
-    def _search_clause(self, path: str, pattern: str) -> Any:
+    def _search_clause(self, path: str, pattern: str, request: Any = None) -> Any:
         head, _, tail = path.partition(".")
         attr = getattr(self.model, head)
         if not tail:
             return cast(attr, String).ilike(pattern, escape="\\")
-        inner = cast(getattr(attr.property.mapper.class_, tail), String).ilike(pattern, escape="\\")
+        target = attr.property.mapper.class_
+        inner = cast(getattr(target, tail), String).ilike(pattern, escape="\\")
+        view = self.admin.view_for(target) if request is not None and self.admin else None
+        if view is not None and view.restricted and (where := view.get_query(request).whereclause) is not None:
+            inner = and_(inner, where)
         return attr.any(inner) if attr.property.uselist else attr.has(inner)
 
-    def search_query(self, stmt: Select, q: str) -> Select:
+    def search_query(self, stmt: Select, q: str, request: Any = None) -> Select:
         if q and self.search_fields:
             pattern = f"%{escape_like(q)}%"
-            stmt = stmt.where(or_(*[self._search_clause(p, pattern) for p in self.search_fields]))
+            stmt = stmt.where(or_(*[self._search_clause(p, pattern, request) for p in self.search_fields]))
         return stmt
 
     def filtered_query(self, request: Any, params: Mapping[str, str]) -> Select:
-        stmt = self.search_query(self.get_query(request), params.get("q", "").strip())
+        stmt = self.search_query(self.get_query(request), params.get("q", "").strip(), request)
         if self.list_tabs:
             index = params.get("tab", "0")
             if index.isdigit() and int(index) < len(self.list_tabs) and (change := self.list_tabs[int(index)][1]):
@@ -519,9 +529,9 @@ class ModelView(FormMixin, Generic[ModelT]):
     def _boolean_cell(self, value: Any) -> dict:
         return {"kind": "boolean", "value": bool(value), "text": self.t("yes" if value else "no")}
 
-    def cell(self, obj: Any, name: str) -> dict:
+    def cell(self, obj: Any, name: str, request: Any = None) -> dict:
         """Data for one list cell, with the ``ListColumn`` styling applied."""
-        cell = self._cell(obj, name)
+        cell = self._cell(obj, name, request)
         column = self.columns.get(name)
         field = self.fields.get(name)
         style = column.style if column else None
@@ -544,7 +554,7 @@ class ModelView(FormMixin, Generic[ModelT]):
                 cell["text"] = f"{value:,}"
             cell["text"] = f"{column.prefix}{cell['text']}{column.suffix}"
             if column.subtitle:
-                cell["subtitle"] = self._cell(obj, column.subtitle)["text"]
+                cell["subtitle"] = self._cell(obj, column.subtitle, request)["text"]
         align = column.align if column else None
         cell["align"] = align or ("right" if style in ("money", "number") else "")
         if style and cell["kind"] != "empty":
@@ -563,7 +573,13 @@ class ModelView(FormMixin, Generic[ModelT]):
                 del cell["style"]
         return cell
 
-    def _cell(self, obj: Any, name: str) -> dict:
+    def _shown(self, value: Any, request: Any) -> Any:
+        """None for a related record that is hidden from this user."""
+        if request is None or value is None or not hasattr(value, "_sa_instance_state"):
+            return value
+        return value if self.admin.visible(object_session(value), request, [value]) else None
+
+    def _cell(self, obj: Any, name: str, request: Any = None) -> dict:
         field = self.fields.get(name)
         if name in self.formatters:
             return {"kind": "text", "text": str(self.formatters[name](obj))}
@@ -578,6 +594,7 @@ class ModelView(FormMixin, Generic[ModelT]):
             value = obj
             for part in name.split("."):
                 value = getattr(value, part, None) if value is not None else None
+                value = self._shown(value, request)
             if callable(value):
                 value = value()
         if value is None or (field and field.multiple and not value):
@@ -590,6 +607,10 @@ class ModelView(FormMixin, Generic[ModelT]):
             return {"kind": "text", "text": "••••••"}
         if field.kind == "relation":
             items = list(value) if field.multiple else [value]
+            if request is not None:
+                items = self.admin.visible(object_session(obj), request, items)
+            if not items:
+                return {"kind": "empty", "text": ""}
             labels = [self.admin.label_for(i) for i in items]
             return {"kind": "chips", "items": labels, "text": ", ".join(labels)}
         if field.kind == "boolean":
@@ -621,9 +642,9 @@ class ModelView(FormMixin, Generic[ModelT]):
         for obj in objects:
             row = {
                 "id": self.object_id(obj),
-                "cells": [self.cell(obj, n) for n in self.list_display],
-                "details": [(self.column_label(n), self.cell(obj, n)["text"]) for n in self.list_details],
-                "widgets": self.form_values(obj, only=editable) if editable else {},
+                "cells": [self.cell(obj, n, request) for n in self.list_display],
+                "details": [(self.column_label(n), self.cell(obj, n, request)["text"]) for n in self.list_details],
+                "widgets": self.form_values(obj, only=editable, request=request) if editable else {},
             }
             row["was"] = {n: fingerprint(self.fields[n], row["widgets"][n]) for n in editable}
             rows.append(row)
@@ -749,6 +770,7 @@ class Inline(ModelView[ModelT]):
         for obj, data in rows:
             if data is None:
                 self.before_delete(session, obj, request)
+                self.forget_files(request, obj)
                 collection.remove(obj)
                 session.delete(obj)
                 continue
