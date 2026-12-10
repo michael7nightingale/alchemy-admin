@@ -1,0 +1,11 @@
+{% extends "layout.html" %}
+{% from "components.html" import button %}
+{% block body %}
+<div class="flex min-h-screen items-center justify-center px-4">
+  <div class="bg-white border border-base-200 flex flex-col items-center px-8 py-16 rounded-default shadow-xs w-full sm:w-96 dark:bg-base-900 dark:border-base-800">
+    <h1 class="font-semibold mb-1 text-xl text-important">{{ code }}</h1>
+    <p class="mb-6 text-center">{{ detail }}</p>
+    {{ button(t("Back to the dashboard"), href=base ~ "/") }}
+  </div>
+</div>
+{% endblock %}

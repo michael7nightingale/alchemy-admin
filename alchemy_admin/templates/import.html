@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "components.html" import button, message, icon %}
+{% block back %}<a href="{{ base }}/{{ view.slug }}" class="flex me-3"><span class="material-symbols-outlined">arrow_back</span></a>{% endblock %}
+{% block heading %}{{ t("Import CSV") }}: {{ view.name_plural }}{% endblock %}
+{% block content %}
+{% if error %}{{ message(error, "error") }}{% endif %}
+<form method="post" enctype="multipart/form-data" class="border border-base-200 rounded-default shadow-xs p-4 flex flex-col gap-4 dark:border-base-800">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <p><span class="font-semibold text-important">{{ t("Columns") }}:</span> {{ view.pk_names|join(", ") }}, {{ columns|join(", ") }}</p>
+  <label class="{{ cls.file }}">
+    <span class="grow px-3 py-2 truncate" data-file-name>{{ t("Choose file to upload") }}</span>
+    <input type="file" name="file" accept=".csv" required class="aa-file">
+    <span class="flex items-center px-3">{{ icon("file_upload", "md-18") }}</span>
+  </label>
+  <div>{{ button(t("Import"), variant="primary") }}</div>
+</form>
+{% endblock %}

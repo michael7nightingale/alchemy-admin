@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "components.html" import button, label %}
+{% block back %}<a href="{{ base }}/{{ view.slug }}/edit?id={{ object_id|urlencode }}" class="flex me-3"><span class="material-symbols-outlined">arrow_back</span></a>{% endblock %}
+{% block heading %}{{ t("History") }}: {{ title }}{% endblock %}
+{% block content %}
+<div class="border border-base-200 rounded-default shadow-xs overflow-x-auto dark:border-base-800">
+  <table class="w-full border-separate border-spacing-none">
+    <thead><tr>{% for text in [t("Time"), t("User"), t("Action"), t("Changes")] %}<th class="px-3 py-2 text-start font-semibold text-important">{{ text }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for e in entries %}
+      <tr>
+        <td class="align-top border-t border-base-200 px-3 py-2 whitespace-nowrap dark:border-base-800">{{ e.time }}</td>
+        <td class="align-top border-t border-base-200 px-3 py-2 dark:border-base-800">{{ e.user or "-" }}</td>
+        <td class="align-top border-t border-base-200 px-3 py-2 dark:border-base-800">{{ label(t(e.action), "blue") }}</td>
+        <td class="align-top border-t border-base-200 px-3 py-2 dark:border-base-800">
+          {% for name, pair in e.changes.items() %}<div><span class="font-semibold text-important">{{ name }}:</span> <del class="text-subtle">{{ pair[0] }}</del> → {{ pair[1] }}</div>{% endfor %}
+        </td>
+      </tr>
+      {% else %}<tr><td colspan="4" class="px-3 py-8 text-center text-subtle">{{ t("No history yet.") }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

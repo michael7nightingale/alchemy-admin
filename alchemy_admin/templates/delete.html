@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "components.html" import button %}
+{% block back %}<a href="{{ base }}/{{ view.slug }}" class="flex me-3"><span class="material-symbols-outlined">arrow_back</span></a>{% endblock %}
+{% block heading %}{{ t("Delete") }}: {{ title }}{% endblock %}
+{% block content %}
+<div class="border border-base-200 rounded-default shadow-xs dark:border-base-800">
+  <p class="font-semibold p-4 text-important">{{ t("Delete this record?") }}</p>
+  <div class="border-t border-base-200 p-4 dark:border-base-800">
+    <ul class="leading-relaxed">
+      <li>{{ view.name }}: {{ title }}</li>
+      {% for kind, name in related %}<li class="ps-6">{{ kind }}: {{ name }}</li>{% endfor %}
+    </ul>
+  </div>
+  <form method="post" action="{{ base }}/{{ view.slug }}/delete?id={{ object_id|urlencode }}" class="border-t border-base-200 flex flex-col gap-3 px-4 py-3 lg:flex-row dark:border-base-800">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {{ button(t("Cancel"), href=base ~ "/" ~ view.slug ~ "/edit?id=" ~ object_id|urlencode) }}
+    {{ button(t("Delete"), variant="danger", class="lg:ml-auto") }}
+  </form>
+</div>
+{% endblock %}

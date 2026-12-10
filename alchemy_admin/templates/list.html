@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, button, label, boolean, select_box %}
+{% from "widgets.html" import control with context %}
+{% block title %}{{ view.name_plural }} · {{ admin.title }}{% endblock %}
+{% block heading %}{{ view.name_plural }}<span class="font-medium ms-2 text-subtle text-xs">{{ page.total }}</span>{% endblock %}
+{% macro confirm_attr(meta) %}{% if meta.confirm %}data-confirm="{{ t(meta.confirm) }}"{% endif %}{% endmacro %}
+{% block tools %}
+  {% for key, meta in toolbar.items() %}
+    {{ button(t(meta.label), variant="danger" if meta.danger else "default", icon_name=meta.icon, name="run", value=key ~ "|", form="bulk", attrs={"formnovalidate": "formnovalidate", "data-confirm": t(meta.confirm) if meta.confirm else none}) }}
+  {% endfor %}
+  {% if can.import %}{{ button(t("Import CSV"), href=base ~ "/" ~ view.slug ~ "/import", icon_name="upload") }}{% endif %}
+  {% if can.export %}
+    {{ button(t("Export CSV"), href=base ~ "/" ~ view.slug ~ "/export?" ~ query, icon_name="download") }}
+    {{ button("JSON", href=base ~ "/" ~ view.slug ~ "/export?format=json&" ~ query, attrs={"title": t("Export JSON")}) }}
+  {% endif %}
+  {% if can.create %}{{ button(t("Add"), href=base ~ "/" ~ view.slug ~ "/new", variant="primary", icon_name="add", attrs={"aria-label": t("Add") ~ ": " ~ view.name}) }}{% endif %}
+{% endblock %}
+{% block content %}
+{% if view.list_tabs %}
+<nav class="bg-base-100 flex flex-row flex-wrap font-medium gap-1 p-1 mb-4 rounded-default text-important dark:bg-white/[.06]" style="width: fit-content">
+  {% for name, _ in view.list_tabs %}<a href="{{ url(tab=loop.index0, page=None) }}" class="aa-tab px-2.5 py-[5px] rounded-default" aria-selected="{{ 'true' if params.get('tab', '0') == loop.index0|string else 'false' }}">{{ name }}</a>{% endfor %}
+</nav>
+{% endif %}
+{% if view.search_fields or filters %}
+<div class="flex flex-col flex-wrap gap-3 mb-4 sm:flex-row lg:border lg:border-base-200 lg:dark:border-base-800 lg:-mb-8 lg:p-3 lg:pb-11 lg:rounded-t-default">
+  {% if view.search_fields %}
+  <form method="get" role="search">
+    {% for key, value in params.multi_items() if key not in ("q", "page") %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <div class="bg-white border border-base-200 flex flex-row items-center px-3 rounded-default shadow-xs w-full focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-primary-600 lg:w-96 dark:bg-base-900 dark:border-base-700">
+      <button type="submit" class="flex items-center" aria-label="{{ t('Search…') }}">{{ icon("search", "md-18 text-base-400") }}</button>
+      <input type="text" name="q" id="searchbar" value="{{ params.get('q', '') }}" placeholder="{{ t('Search…') }}" class="grow font-medium min-w-0 p-2 focus:outline-hidden dark:bg-base-900 dark:text-font-default-dark">
+      <kbd class="text-subtle text-xs">/</kbd>
+    </div>
+  </form>
+  {% endif %}
+  {% if filters %}
+  <button type="button" data-open="filters" class="border cursor-pointer flex font-medium gap-2 items-center px-3 py-2 rounded-default shadow-xs text-sm lg:ms-auto {{ 'bg-primary-600 border-primary-600 text-white' if active_filters else 'bg-white border-base-200 hover:text-primary-600 dark:bg-base-900 dark:border-base-700' }}">
+    {{ t("Filters") }}{% if active_filters %} ({{ active_filters }}){% endif %}{{ icon("filter_list", "md-18") }}
+  </button>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if chips %}
+<div class="flex flex-wrap gap-2 mb-3 relative z-10" data-chips>
+  {% for chip in chips %}<a href="{{ chip.url }}" class="aa-chip bg-base-100 rounded-default text-important font-medium dark:bg-base-800" title="{{ t('Remove') }}"><span class="text-subtle">{{ chip.label }}:</span> {{ chip.text }} <span aria-hidden="true">✕</span></a>{% endfor %}
+</div>
+{% endif %}
+<form method="post" action="{{ base }}/{{ view.slug }}/action" class="group" id="bulk">
+  <button type="submit" disabled hidden></button>{# pressing Enter in a cell must not run an action #}
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if page.rows %}
+  <div class="rounded-default overflow-x-auto scrollbar-default border border-base-200 shadow-xs bg-white dark:border-base-800 dark:bg-base-900">
+    <table class="border-spacing-none border-separate w-full">
+      <thead>
+        <tr>
+          {% if sortable_rows %}<th class="w-px ps-3"></th>{% endif %}
+          {% if view.list_details %}<th class="w-px ps-3"></th>{% endif %}
+          {% if actions %}<th class="align-middle font-semibold py-2 text-start ps-3 w-px"><input type="checkbox" data-check-all class="{{ cls.checkbox }}" aria-label="{{ t('Select all') }}"></th>{% endif %}
+          {% for name in view.list_display %}
+            {% set column = view.columns.get(name) %}
+            <th class="align-middle font-semibold py-2 px-3 text-start text-important whitespace-nowrap {{ 'aa-' ~ column.align if column and column.align else ('aa-right' if column and column.style in ('money', 'number') else '') }}" scope="col">
+              {% if name in view.sortable %}
+                {% set current = params.get("sort") %}
+                <a class="flex items-center gap-1" href="{{ url(sort=('-' ~ name) if current == name else name, page=None) }}">{{ view.column_label(name) }}
+                  {% if current == name %}{{ icon("arrow_upward", "md-18") }}{% elif current == "-" ~ name %}{{ icon("arrow_downward", "md-18") }}{% endif %}
+                </a>
+              {% else %}{{ view.column_label(name) }}{% endif %}
+            </th>
+          {% endfor %}
+          {% if row_actions %}<th class="w-px"></th>{% endif %}
+        </tr>
+      </thead>
+      {% for row in page.rows %}
+      {% set index = loop.index0 %}
+      <tbody class="{{ loop.cycle('', 'bg-base-50 dark:bg-white/[.02]') }}" {% if sortable_rows %}data-sortable data-id="{{ row.id }}"{% endif %}>
+        <tr>
+          {% if sortable_rows %}<td class="align-middle ps-3 border-t border-base-200 dark:border-base-800"><span class="aa-handle cursor-move" draggable="true" title="{{ t('Drag to reorder') }}">{{ icon("drag_indicator") }}</span></td>{% endif %}
+          {% if view.list_details %}<td class="align-middle ps-3 border-t border-base-200 dark:border-base-800"><button type="button" class="cursor-pointer" data-details="d-{{ index }}" aria-label="{{ t('Details') }}">{{ icon("expand_more") }}</button></td>{% endif %}
+          {% if actions %}<td class="align-middle ps-3 py-2 text-start border-t border-base-200 dark:border-base-800"><input type="checkbox" name="id" value="{{ row.id }}" class="action-select {{ cls.checkbox }}" aria-label="{{ row.cells[0].text }}"></td>{% endif %}
+          {% for cell in row.cells %}
+            {% set name = view.list_display[loop.index0] %}
+            <td class="align-middle border-t border-base-200 font-normal px-3 py-1.5 h-[45px] text-start whitespace-nowrap dark:border-base-800 {{ 'aa-' ~ cell.align if cell.align else '' }}">
+              {% if name in editable and not view.is_readonly(name, False) %}
+                {% if name == editable[0] %}<input type="hidden" name="edit-{{ index }}-_id" value="{{ row.id }}">{% endif %}
+                {{ control({"field": view.fields[name], "name": "edit-" ~ index ~ "-" ~ name, "value": row.widgets[name], "readonly": False, "error": "", "was": row.was[name], "options_url": base ~ "/" ~ view.slug ~ "/options/" ~ name}, true) }}
+              {% else %}
+                {% set content %}
+                  {% if cell.kind == "empty" %}<span class="text-subtle">-</span>
+                  {% elif cell.style == "image" %}<img src="{{ base }}/{{ view.slug }}/file/{{ name }}?id={{ row.id|urlencode }}" alt="" loading="lazy" class="h-8 w-8 rounded-default aa-thumb">
+                  {% elif cell.style == "progress" %}<span class="aa-progress aa-cell-progress bg-base-100 dark:bg-base-800"><div class="bg-primary-600" style="width: {{ cell.percent }}%"></div></span> <span class="text-subtle text-xs">{{ cell.text }}</span>
+                  {% elif cell.href and not loop.first %}<a href="{{ cell.href }}" class="text-primary-600 dark:text-primary-500" target="_blank" rel="noopener noreferrer">{{ cell.text|truncate(60) }}</a>
+                  {% elif cell.style == "code" %}<code class="font-mono bg-base-100 rounded-default px-1.5 py-0.5 text-xs dark:bg-base-800">{{ cell.text }}</code>
+                  {% elif cell.style == "color" %}<span class="aa-swatch" style="background: {{ cell.text }}"></span> {{ cell.text }}
+                  {% elif cell.kind == "boolean" %}{{ boolean(cell.value, cell.text) }}
+                  {% elif cell.kind == "badge" %}{{ label(cell.text, cell.color) }}
+                  {% elif cell.kind == "chips" %}<span class="inline-flex gap-1">{% for item in cell["items"] %}{{ label(item) }}{% endfor %}</span>
+                  {% else %}{{ cell.text|truncate(80) }}{% endif %}
+                  {% if cell.subtitle %}<span class="block text-subtle text-xs font-normal">{{ cell.subtitle|truncate(60) }}</span>{% endif %}
+                {% endset %}
+                {% if loop.first %}<a class="text-important font-semibold hover:text-primary-600" href="{{ base }}/{{ view.slug }}/edit?id={{ row.id|urlencode }}">{{ content }}</a>
+                {% else %}{{ content }}{% endif %}
+              {% endif %}
+            </td>
+          {% endfor %}
+          {% if row_actions %}
+            <td class="align-middle border-t border-base-200 px-3 whitespace-nowrap dark:border-base-800">
+              {% for key, meta in row_actions.items() %}
+                <button name="run" value="{{ key }}|{{ row.id }}" formnovalidate {{ confirm_attr(meta) }} title="{{ t(meta.label) }}" class="cursor-pointer px-1 {{ 'text-red-600' if meta.danger else 'hover:text-primary-600' }}">{% if meta.icon %}{{ icon(meta.icon, "md-18") }}{% else %}{{ t(meta.label) }}{% endif %}</button>
+              {% endfor %}
+            </td>
+          {% endif %}
+        </tr>
+        {% if view.list_details %}
+        <tr id="d-{{ index }}" hidden><td colspan="100" class="border-t border-base-200 px-6 py-3 dark:border-base-800">
+          {% for name, text in row.details %}<div class="flex gap-3 py-1"><span class="font-semibold text-important w-64">{{ name }}</span><span>{{ text }}</span></div>{% endfor %}
+        </td></tr>
+        {% endif %}
+      </tbody>
+      {% endfor %}
+    </table>
+  </div>
+  {% if editable %}<div class="flex justify-end mt-3">{{ button(t("Save changes"), variant="primary", attrs={"formnovalidate": "formnovalidate", "formaction": base ~ "/" ~ view.slug ~ "/bulk-update?" ~ query}) }}</div>{% endif %}
+  {% else %}
+  <div class="bg-white border border-base-200 flex flex-col items-center px-8 py-24 rounded-default shadow-xs dark:bg-base-900 dark:border-base-800">
+    <div class="border border-base-300 border-dashed flex h-24 items-center justify-center mb-8 rounded-full w-24 dark:border-base-700">{{ icon("inbox", "text-base-500 text-5xl!") }}</div>
+    <h2 class="font-semibold mb-6 text-xl text-important tracking-tight">{{ t("Nothing found.") }}</h2>
+    <div class="flex flex-col gap-4 justify-center lg:flex-row">
+      {% if can.create %}{{ button(t("Add"), href=base ~ "/" ~ view.slug ~ "/new", variant="primary", icon_name="add") }}{% endif %}
+      {% if query %}{{ button(t("Reset"), href=base ~ "/" ~ view.slug, icon_name="filter_list_off") }}{% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  {% if actions %}
+  <div class="aa-actions hidden group-has-[input.action-select:checked]:flex fixed bottom-0 end-0 gap-3 items-center p-3 z-50 bg-white border-t border-base-200 dark:bg-base-900 dark:border-base-800">
+    <div class="w-64 relative">
+      <select name="action" aria-label="{{ t('Action…') }}" class="{{ cls.select }}" required>
+        <option value="">{{ t("Action…") }}</option>
+        {% for key, meta in actions.items() %}<option value="{{ key }}" {{ confirm_attr(meta) }}>{{ t(meta.label) }}</option>{% endfor %}
+      </select>
+      <span class="material-symbols-outlined md-18 aa-chevron text-base-400">expand_more</span>
+    </div>
+    {{ button(t("Apply"), variant="primary") }}
+  </div>
+  {% endif %}
+</form>
+
+{% if sortable_rows %}
+<form method="post" action="{{ base }}/{{ view.slug }}/reorder" id="reorder">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="page" value="{{ page.page }}">
+</form>
+{% endif %}
+
+{% if filters %}
+<div id="filters" class="aa-sheet" hidden>
+  <div class="absolute inset-0 bg-base-900/50" data-open="filters"></div>
+  <div class="aa-sheet-panel bg-white m-4 rounded-default shadow-xs w-80 dark:bg-base-800">
+    <form method="get" class="flex flex-col h-full">
+      {% for key in ("q", "sort", "tab") if params.get(key) %}<input type="hidden" name="{{ key }}" value="{{ params[key] }}">{% endfor %}
+      <div class="flex flex-col grow gap-4 overflow-auto scrollbar-default px-3 py-3">
+        {% for entry in filters %}
+          {% set f = entry.filter %}
+          <div class="flex flex-col gap-2">
+            <h3 class="font-semibold text-important">{{ f.label }}</h3>
+            {% if f.template == "range" %}
+              {% for key, hint in [(f.keys[0], t("from")), (f.keys[1], t("to"))] %}
+                <input type="{{ f.input_type }}" step="any" name="{{ key }}" value="{{ entry.selected[loop.index0] }}" placeholder="{{ hint }}" aria-label="{{ f.label }} {{ hint }}" class="{{ cls.input }}">
+              {% endfor %}
+            {% elif f.template == "daterange" %}
+              <div class="flex flex-wrap gap-1">
+                {% for key, text in entry.choices %}<label class="aa-pill border border-base-200 rounded-default dark:border-base-700"><input type="radio" name="{{ f.keys[2] }}" value="{{ key }}" {% if entry.selected[2] == key %}checked{% endif %}><span>{{ text }}</span></label>{% endfor %}
+              </div>
+              {% for key, hint in [(f.keys[0], t("from")), (f.keys[1], t("to"))] %}
+                <input type="date" name="{{ key }}" value="{{ entry.selected[loop.index0] }}" aria-label="{{ f.label }} {{ hint }}" class="{{ cls.input }}">
+              {% endfor %}
+            {% elif f.template == "radio" %}
+              {% for value, text in [("", t("All"))] + entry.choices %}<label class="flex items-center gap-2"><input type="radio" name="{{ f.keys[0] }}" value="{{ value }}" class="aa-radio" {% if value == entry.selected[0] %}checked{% endif %}>{{ text }}</label>{% endfor %}
+            {% elif f.template == "boolean" %}
+              {{ select_box(f.keys[0], [("", t("All"))] + entry.choices, entry.selected[0], cls.select) }}
+            {% elif f.template == "choices" %}
+              {% for value, text in entry.choices %}<label class="flex items-center gap-2"><input type="checkbox" name="{{ f.keys[0] }}" value="{{ value }}" class="{{ cls.checkbox }}" {% if value in entry.selected %}checked{% endif %}>{{ text }}</label>{% endfor %}
+            {% elif f.template == "relation" %}
+              {{ control({"field": view.fields[f.name], "name": f.keys[0], "value": entry.selected, "readonly": False, "error": "", "multiple": True, "options_url": base ~ "/" ~ view.slug ~ "/options/" ~ f.name}, true) }}
+            {% else %}
+              <input name="{{ f.keys[0] }}" value="{{ entry.selected[0] }}" class="{{ cls.input }}">
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="border-t border-base-200 flex gap-3 p-3 dark:border-base-700">
+        {{ button(t("Apply"), variant="primary", class="grow") }}
+        {{ button(t("Reset"), href=base ~ "/" ~ view.slug) }}
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block footer %}
+{% if page.pages > 1 %}
+<nav class="border-t border-base-200 flex flex-row items-center px-4 py-3 dark:border-base-800">
+  <div class="container mx-auto flex flex-row flex-wrap items-center gap-4">
+    {% for number in page_range(page.page, page.pages) %}
+      {% if number is none %}<span class="text-subtle">…</span>
+      {% elif number == page.page %}<span class="font-semibold text-primary-600 underline">{{ number }}</span>
+      {% else %}<a class="hover:text-primary-600" href="{{ url(page=number) }}">{{ number }}</a>{% endif %}
+    {% endfor %}
+    <span class="text-subtle ms-auto">{{ t("Page {page} of {pages}", page=page.page, pages=page.pages) }}</span>
+  </div>
+</nav>
+{% endif %}
+{% endblock %}

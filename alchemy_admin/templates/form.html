@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, button, message %}
+{% from "widgets.html" import row, cell_box, control with context %}
+{% block title %}{{ title }} · {{ admin.title }}{% endblock %}
+{% block back %}<a href="{{ base }}/{{ view.slug }}" class="flex me-3" title="{{ view.name_plural }}">{{ icon("arrow_back") }}</a>{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block head %}{% if richtext %}<link rel="stylesheet" href="{{ base }}/static/vendor/trix.css">{% endif %}{% endblock %}
+{% block scripts %}{% if richtext %}<script src="{{ base }}/static/vendor/trix.js"></script>{% endif %}{% endblock %}
+{% block tools %}
+  {% if history %}{{ button(t("History"), href=base ~ "/" ~ view.slug ~ "/history?id=" ~ object_id|urlencode, icon_name="history") }}{% endif %}
+  {% for key, meta in detail_actions.items() %}
+    {{ button(t(meta.label), variant="danger" if meta.danger else "default", icon_name=meta.icon, name="run", value=key ~ "|" ~ object_id, form="detail-actions", attrs={"data-confirm": t(meta.confirm) if meta.confirm else none}) }}
+  {% endfor %}
+{% endblock %}
+{% macro fieldset(parts) %}
+{% for section, lines in parts %}
+<section class="mb-6" {% if section.collapsible %}data-collapsible{% endif %}>
+  {% if section.title %}
+    <h2 class="bg-base-100 flex flex-row font-semibold h-[38px] gap-2 items-center mb-3 px-3 rounded-default text-important dark:bg-white/[.02] {{ 'cursor-pointer' if section.collapsible else '' }}" {% if section.collapsible %}data-collapse{% endif %}>
+      {{ section.title }}{% if section.collapsible %}{{ icon("expand_more", "ml-auto") }}{% endif %}
+    </h2>
+  {% endif %}
+  <div {% if section.collapsed %}data-collapsed{% endif %} data-body>
+    {% if section.description %}<p class="mb-3 px-3 text-subtle">{{ section.description }}</p>{% endif %}
+    <fieldset class="border border-base-200 rounded-default shadow-xs dark:border-base-800">
+      {% for line in lines %}
+        {% if line|length == 1 %}{{ row(line[0]) }}
+        {% else %}<div class="aa-line border-b border-base-200 last:border-b-0 dark:border-base-800">{% for w in line %}{{ cell_box(w) }}{% endfor %}</div>{% endif %}
+      {% endfor %}
+    </fieldset>
+  </div>
+</section>
+{% endfor %}
+{% endmacro %}
+{% macro inline_row(item, line) %}
+<tr class="inline-row">
+  {% for w in line.widgets %}
+    <td class="align-top border-b border-base-200 px-1.5 first:ps-3 py-2 dark:border-base-800 {{ 'errors group' if w.error else '' }}">
+      {% if loop.first %}<input type="hidden" name="{{ line.prefix }}_id" value="{{ line.id }}">{% endif %}
+      {{ control(w, true) }}
+    </td>
+  {% endfor %}
+  <td class="align-middle border-b border-base-200 px-3 py-2 w-px dark:border-base-800">
+    {% if item.can_delete %}<input type="checkbox" name="{{ line.prefix }}_delete" value="1" class="{{ cls.checkbox }}" aria-label="{{ t('Delete') }}" {% if line.delete %}checked{% endif %}>{% endif %}
+  </td>
+</tr>
+{% endmacro %}
+{% macro inline_stack(item, line) %}
+<div class="inline-row border border-base-200 rounded-default shadow-xs mb-3 dark:border-base-800">
+  <input type="hidden" name="{{ line.prefix }}_id" value="{{ line.id }}">
+  {% for w in line.widgets %}{{ row(w) }}{% endfor %}
+  {% if item.can_delete %}<label class="flex items-center gap-2 px-3 py-2"><input type="checkbox" name="{{ line.prefix }}_delete" value="1" class="{{ cls.checkbox }}" {% if line.delete %}checked{% endif %}>{{ t("Delete") }}</label>{% endif %}
+</div>
+{% endmacro %}
+{% macro inline_block(item) %}
+<section class="inline mb-6" data-next="{{ item.next }}">
+  <h2 class="bg-base-100 flex flex-row font-semibold h-[38px] gap-1 items-center mb-4 px-3 rounded-default text-important dark:bg-white/[.02]">{{ item.title }}</h2>
+  {% if item.stacked %}
+    <div class="inline-rows">{% for line in item.rows %}{{ inline_stack(item, line) }}{% endfor %}</div>
+    {% if item.can_add %}<template>{{ inline_stack(item, item.blank) }}</template>
+      <button type="button" data-add-row class="cursor-pointer flex gap-2 items-center font-medium px-3 py-2 text-primary-600 dark:text-primary-500">{{ icon("add", "md-18") }}{{ t("Add row") }}</button>{% endif %}
+  {% else %}
+  <div class="border border-base-200 overflow-x-auto shadow-xs rounded-default scrollbar-default dark:border-base-800">
+    <table class="bg-white w-full border-separate border-spacing-none dark:bg-base-900">
+      <thead><tr>
+        {% for w in item.blank.widgets %}<th class="align-middle border-b border-base-200 font-semibold px-1.5 first:ps-3 py-2 text-start text-important text-sm whitespace-nowrap dark:border-base-800">{{ w.field.label }}{% if w.field.required %}<span class="text-red-600">*</span>{% endif %}</th>{% endfor %}
+        <th class="align-middle border-b border-base-200 font-semibold px-3 py-2 text-start text-important text-sm w-px dark:border-base-800">{{ t("Delete") }}</th>
+      </tr></thead>
+      <tbody class="inline-rows">{% for line in item.rows %}{{ inline_row(item, line) }}{% endfor %}</tbody>
+    </table>
+    {% if item.can_add %}
+      <template>{{ inline_row(item, item.blank) }}</template>
+      <button type="button" data-add-row class="cursor-pointer flex gap-2 items-center font-medium px-3 py-2 text-primary-600 dark:text-primary-500">{{ icon("add", "md-18") }}{{ t("Add row") }}</button>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>
+{% endmacro %}
+{% block content %}
+{% if errors %}{{ message(errors.get("") or t("Please correct the errors below."), "error") }}{% endif %}
+<form method="post" id="record" {% if multipart %}enctype="multipart/form-data"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if tabs[0][0] %}
+    <div class="flex mb-4">
+      <nav class="bg-base-100 flex flex-row flex-wrap font-medium gap-1 p-1 rounded-default text-important dark:bg-white/[.06]" role="tablist">
+        {% set names = tabs|map(attribute=0)|list + inlines|map(attribute="title")|list %}
+        {% for name in names %}<button type="button" role="tab" data-tab="{{ loop.index0 }}" class="aa-tab cursor-pointer px-2.5 py-[5px] rounded-default whitespace-nowrap">{{ name }}</button>{% endfor %}
+      </nav>
+    </div>
+    {% for name, items in tabs %}<div data-panel="{{ loop.index0 }}">{{ fieldset(items) }}</div>{% endfor %}
+    {% for item in inlines %}<div data-panel="{{ tabs|length + loop.index0 }}">{{ inline_block(item) }}</div>{% endfor %}
+  {% else %}
+    {{ fieldset(tabs[0][1]) }}
+    {% for item in inlines %}{{ inline_block(item) }}{% endfor %}
+  {% endif %}
+</form>
+{% if detail_actions %}<form method="post" action="{{ base }}/{{ view.slug }}/action" id="detail-actions"><input type="hidden" name="csrf" value="{{ csrf }}"></form>{% endif %}
+{% endblock %}
+{% block footer %}
+{% if editable %}
+<div class="aa-submit sticky bottom-0 z-40 bg-white border-t border-base-200 px-4 py-3 dark:bg-base-900 dark:border-base-800">
+  <div class="container mx-auto flex flex-col-reverse gap-3 items-center lg:flex-row-reverse">
+    {{ button(t("Save"), variant="primary", form="record", class="w-full lg:w-auto") }}
+    {{ button(t("Save and continue"), form="record", name="_continue", value="1", class="w-full lg:w-auto") }}
+    {% if view.can_create %}{{ button(t("Save and add another"), form="record", name="_addanother", value="1", class="w-full lg:w-auto") }}{% endif %}
+    <div class="me-auto w-full lg:w-auto">
+      {% if can_delete %}{{ button(t("Delete"), href=base ~ "/" ~ view.slug ~ "/delete?id=" ~ object_id|urlencode, variant="danger", class="w-full lg:w-auto") }}{% endif %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

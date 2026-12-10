@@ -1,0 +1,87 @@
+{% extends "layout.html" %}
+{% from "components.html" import icon, button, message, label %}
+{% block body %}
+<div id="page" class="flex max-w-full min-h-screen">
+  <div id="nav-sidebar" class="aa-sidebar bg-base-50 border-e border-base-200 dark:border-base-800 dark:bg-base-900">
+    <nav class="bg-base-50 flex flex-col h-screen dark:bg-base-950/20">
+      <div class="border-b border-base-200 flex gap-3 items-center h-[65px] mb-4 dark:border-base-800 px-6">
+        <a href="{{ base }}/" class="flex font-semibold gap-3 grow min-w-0 items-center text-important">
+          {% if admin.logo %}<img src="{{ admin.logo }}" alt="" class="h-8 w-8 rounded-default">{% else %}<span class="bg-primary-600 flex items-center justify-center h-8 w-8 rounded-default text-white">{{ admin.title[:1] }}</span>{% endif %}
+          <span class="truncate">{{ admin.title }}</span>
+        </a>
+      </div>
+      <div class="mb-2.5 mx-3">
+        <button type="button" data-palette class="bg-white border border-base-200 cursor-pointer flex flex-row items-center gap-2 px-3 py-2 rounded-default shadow-xs w-full dark:bg-base-900 dark:border-base-700">
+          {{ icon("manage_search", "md-18 text-base-400") }}<span class="text-subtle font-medium">{{ t('Search…') }}</span><kbd class="text-subtle text-xs ml-auto">Ctrl K</kbd>
+        </button>
+      </div>
+      <div class="h-0 grow overflow-auto scrollbar-default-hover">
+        {% macro nav_item(href, text, icon_name, active, badge=none) %}
+          <li class="group/item">
+            <a href="{{ href }}" class="cursor-pointer flex gap-3 h-[38px] items-center -mx-3 px-3 rounded-default group-hover/item:text-primary-600 dark:group-hover/item:text-primary-500 {{ 'bg-base-100 font-semibold text-primary-600 dark:bg-white/[.06] dark:text-primary-500' if active else '' }}">
+              {{ icon(icons.get(icon_name, icon_name), "md-18 w-[18px]") }}<span class="truncate">{{ text }}</span>
+              {% if badge %}<span class="ml-auto bg-primary-600 text-white rounded-full text-[11px] font-semibold h-5 min-w-5 px-1.5 flex items-center justify-center">{{ badge }}</span>{% endif %}
+            </a>
+          </li>
+        {% endmacro %}
+        <ol class="flex flex-col px-6 mb-1.5">{{ nav_item(base ~ "/", t("Dashboard"), "home", current_path in (base ~ "/", "/", base)) }}</ol>
+        {% for category, items in menu.items() %}
+          <div class="mb-1.5" data-nav-group>
+            <h2 class="font-semibold flex items-center mb-1 mx-3 py-1.5 px-3 select-none text-important text-sm cursor-pointer" data-nav-title>
+              {{ category or t("Models") }}{{ icon("chevron_right", "ml-auto transition-transform aa-caret") }}
+            </h2>
+            <ol class="flex flex-col px-6">
+              {% for item in items %}{{ nav_item(item.url, item.title, item.icon, item.active, item.badge) }}{% endfor %}
+            </ol>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="border-t border-base-200 px-6 py-3 relative dark:border-base-800">
+        <div id="user-menu" hidden class="absolute bg-white border border-base-200 flex flex-col leading-none py-1 rounded-default shadow-lg bottom-[73px] left-3 right-3 z-50 dark:bg-base-800 dark:border-base-700">
+          <div class="flex flex-row gap-1 px-2 {{ 'border-b border-base-200 mb-1 pb-1 dark:border-base-700' if user else '' }}">
+            {% for mode, symbol, text in [("light", "light_mode", t("Light")), ("dark", "dark_mode", t("Dark")), ("auto", "computer", t("System"))] %}
+              <button type="button" data-theme="{{ mode }}" title="{{ text }}" aria-label="{{ text }}" class="cursor-pointer flex grow justify-center px-2 py-1.5 rounded-default hover:bg-base-100 dark:hover:bg-base-700">{{ icon(symbol) }}</button>
+            {% endfor %}
+          </div>
+          {% if user %}
+            <form method="post" action="{{ base }}/logout" class="mx-1">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="cursor-pointer flex gap-2 items-center w-full px-3 py-2 rounded-default hover:bg-base-100 dark:hover:bg-base-700">{{ icon("logout", "md-18") }}{{ t("Log out") }}</button>
+            </form>
+          {% endif %}
+        </div>
+        <button type="button" data-popover="user-menu" class="cursor-pointer flex gap-3 items-center w-full rounded-default py-1">
+          <span class="bg-base-200 flex items-center justify-center h-9 w-9 rounded-full font-semibold text-important uppercase dark:bg-base-800">{{ (user or "?")[:1] }}</span>
+          <span class="font-semibold text-important truncate">{{ user or t("Account") }}</span>
+          {{ icon("unfold_more", "ml-auto") }}
+        </button>
+      </div>
+    </nav>
+  </div>
+  <div class="aa-backdrop" data-sidebar-toggle></div>
+
+  <div id="main" class="bg-white flex flex-col grow min-w-0 dark:bg-base-900">
+    <div class="bg-white border-b border-base-200 mb-4 px-4 dark:bg-base-900 dark:border-base-800">
+      <div class="container flex items-center h-16 mx-auto py-4">
+        <div class="flex flex-row grow font-semibold items-center min-w-0 me-3">
+          <button type="button" class="cursor-pointer flex" data-sidebar-toggle aria-label="{{ t('Menu') }}">{{ icon("left_panel_close") }}</button>
+          <span class="block bg-base-200 h-5 mx-3 w-px dark:bg-base-700"></span>
+          {% block back %}{% endblock %}
+          <h1 class="overflow-hidden leading-5 text-important flex items-center whitespace-nowrap xl:text-base">{% block heading %}{% endblock %}</h1>
+        </div>
+        <div class="flex flex-row gap-3 items-center ml-auto">
+          {% if admin.environment %}{{ label(admin.environment[0], admin.environment[1]) }}{% endif %}
+          {% block tools %}{% endblock %}
+        </div>
+      </div>
+    </div>
+    {% if flash %}<div class="px-4"><div class="container mx-auto">{{ message(flash[1], flash[0]) }}</div></div>{% endif %}
+    <div class="px-4 pb-4 grow flex flex-col"><div class="container mx-auto grow">{% block content %}{% endblock %}</div></div>
+    {% block footer %}{% endblock %}
+  </div>
+</div>
+<dialog id="palette" class="aa-palette bg-white border border-base-200 rounded-default shadow-lg text-font-default-light dark:bg-base-800 dark:border-base-700 dark:text-font-default-dark">
+  <input type="search" placeholder="{{ t('Type to search…') }}" data-empty="{{ t('Nothing found.') }}" autocomplete="off" class="w-full px-4 py-3 border-b border-base-200 focus:outline-hidden dark:border-base-700 dark:bg-base-800">
+  <div class="aa-results"></div>
+</dialog>
+{% endblock %}

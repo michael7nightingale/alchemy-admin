@@ -1,0 +1,97 @@
+{% from "components.html" import icon, select_box %}
+{% macro control(w, compact=false) %}
+{% set field = w.field %}{% set value = w.value %}{% set readonly = w.readonly %}{% set id = "f-" ~ w.name %}
+{% set required = field.required and not field.condition and not w.name.startswith("inline-") and not w.name.startswith("edit-") %}
+{% if w.was and not readonly %}<input type="hidden" name="_was-{{ w.name }}" value="{{ w.was }}">{% endif %}
+{% if field.prefix or field.suffix %}<div class="aa-affix max-w-2xl">{% if field.prefix %}<span class="bg-base-100 border-base-200 dark:bg-base-800 dark:border-base-700">{{ field.prefix }}</span>{% endif %}{% endif %}
+{% if field.kind == "custom" and field.widget.template %}
+  {% include field.widget.template %}
+{% elif field.kind == "relation" %}
+  <div class="picker relative flex flex-col gap-2 max-w-2xl" data-name="{{ w.name }}" data-url="{{ w.options_url }}" data-empty="{{ t('Nothing found.') }}"
+       {% if field.multiple or w.multiple %}data-multiple{% endif %} {% if readonly %}data-readonly{% endif %}>
+    <div class="selected flex flex-wrap gap-1">
+      {% for option in value %}<span class="aa-chip bg-base-100 font-medium rounded-default text-important dark:bg-base-800" data-id="{{ option.id }}">{{ option.label }}{% if not readonly %}<input type="hidden" name="{{ w.name }}" value="{{ option.id }}"><button type="button" aria-label="{{ t('Remove') }}">✕</button>{% endif %}</span>{% endfor %}
+    </div>
+    {% if not readonly %}<input type="search" id="{{ id }}" placeholder="{{ t('Search…') }}" autocomplete="off" class="{{ cls.input }}"><div class="menu-list bg-white border border-base-200 rounded-default shadow-lg dark:bg-base-800 dark:border-base-700" hidden></div>{% endif %}
+  </div>
+{% elif field.kind == "file" %}
+  {% if not readonly %}
+    <label class="{{ cls.file }}">
+      <span class="grow px-3 py-2 truncate" data-file-name>{{ value or t("Choose file to upload") }}</span>
+      <input type="file" id="{{ id }}" name="{{ w.name }}" class="aa-file">
+      <span class="flex items-center px-3">{{ icon("file_upload", "md-18") }}</span>
+    </label>
+  {% else %}<span>{{ value or "-" }}</span>{% endif %}
+  {% if value %}<div class="flex items-center gap-4 mt-2">
+    {% if w.file_url %}<a class="font-medium text-primary-600 dark:text-primary-500" href="{{ w.file_url }}" target="_blank">{{ t("Current file") }}</a>{% endif %}
+    {% if field.nullable and not readonly %}<label class="flex items-center gap-2"><input type="checkbox" name="{{ w.name }}__clear" value="1" class="{{ cls.checkbox }}">{{ t("Clear") }}</label>{% endif %}
+  </div>{% endif %}
+{% elif field.kind == "richtext" %}
+  {% if readonly %}<textarea id="{{ id }}" rows="6" class="{{ cls.textarea }}" disabled>{{ value }}</textarea>
+  {% else %}<input type="hidden" id="{{ id }}" name="{{ w.name }}" value="{{ value }}"><trix-editor input="{{ id }}" class="aa-trix {{ cls.textarea }}"></trix-editor>{% endif %}
+{% elif field.kind == "tags" %}
+  <div class="aa-tags max-w-2xl" data-remove="{{ t('Remove') }}">
+    <div class="flex flex-wrap gap-1 mb-2" data-tag-list></div>
+    {% if not readonly %}<input type="text" id="{{ id }}" placeholder="{{ field.placeholder or t('Type and press Enter') }}" class="{{ cls.input }}">{% endif %}
+    <textarea name="{{ w.name }}" hidden {% if readonly %}disabled{% endif %}>{{ "\n" ~ value }}</textarea>
+  </div>
+{% elif field.style == "radio" or field.style == "checkboxes" %}
+  <div class="flex flex-col gap-2">
+    {% if field.style == "radio" %}
+      {% for key, text in (field.choices if field.kind in ("enum", "choice") else [("1", t("Yes")), ("0", t("No"))]) %}
+        <label class="flex items-center gap-2"><input type="radio" name="{{ w.name }}" value="{{ key }}" class="aa-radio" {% if value == key %}checked{% endif %} {% if readonly %}disabled{% endif %}>{{ text }}</label>
+      {% endfor %}
+    {% else %}
+      {% set chosen = value|map(attribute="id")|list %}
+      {% for option in w.options %}<label class="flex items-center gap-2"><input type="checkbox" name="{{ w.name }}" value="{{ option.id }}" class="{{ cls.checkbox }}" {% if option.id in chosen %}checked{% endif %} {% if readonly %}disabled{% endif %}>{{ option.label }}</label>{% endfor %}
+    {% endif %}
+  </div>
+{% elif field.style == "slider" %}
+  <div class="flex items-center gap-3 max-w-2xl">
+    <input type="range" id="{{ id }}" name="{{ w.name }}" value="{{ value or field.min or 0 }}" min="{{ field.min or 0 }}" max="{{ field.max or 100 }}" step="{{ field.step or 1 }}" class="aa-slider grow" {% if readonly %}disabled{% endif %}>
+    <output class="font-semibold text-important w-16">{{ value or field.min or 0 }}</output>
+  </div>
+{% elif field.kind in ("text", "json", "array") %}
+  {# The parser drops one leading newline, so add one to keep the value intact. #}
+  <textarea id="{{ id }}" name="{{ w.name }}" placeholder="{{ field.placeholder }}" rows="{{ 2 if compact else 6 }}" class="{{ cls.textarea }} {{ 'font-mono' if field.kind == 'json' else '' }}" {% if readonly %}disabled{% endif %}>{{ "\n" ~ value }}</textarea>
+{% elif field.kind == "boolean" and not field.nullable %}
+  <input type="hidden" name="{{ w.name }}" value="0" {% if readonly %}disabled{% endif %}>
+  <input type="checkbox" class="{{ cls.switch }}" id="{{ id }}" name="{{ w.name }}" value="1" {% if value == "1" %}checked{% endif %} {% if readonly %}disabled{% endif %}>
+{% elif field.kind in ("enum", "boolean", "choice") %}
+  {% set options = [("", "---------")] if field.nullable or not value else [] %}
+  {% for key, text in (field.choices if field.kind != "boolean" else [("1", t("Yes")), ("0", t("No"))]) %}{% set _ = options.append((key, text)) %}{% endfor %}
+  {{ select_box(w.name, options, value, cls.select, id, readonly) }}
+{% elif field.kind == "password" %}
+  <input type="password" id="{{ id }}" name="{{ w.name }}" class="{{ cls.input }}" autocomplete="new-password" {% if readonly %}disabled{% endif %}>
+{% else %}
+  {% set types = {"integer": "number", "number": "number", "decimal": "number", "date": "date", "datetime": "datetime-local", "time": "time"} %}
+  {% set input_type = field.widget.input_type if field.kind == "custom" else (field.style if field.style in ("email", "url", "tel", "color") else types.get(field.kind, "text")) %}
+  <input id="{{ id }}" name="{{ w.name }}" type="{{ input_type }}" value="{{ value }}" class="{{ cls.input }}" placeholder="{{ field.placeholder }}"
+    {% if w.slug_from %}data-slug-from="{{ w.slug_from }}"{% endif %}
+    {% if field.min is not none %}min="{{ field.min }}"{% endif %} {% if field.max is not none %}max="{{ field.max }}"{% endif %}
+    {% if field.step %}step="{{ field.step }}"{% elif field.kind in ("number", "decimal") %}step="any"{% elif field.kind in ("datetime", "time") %}step="1"{% endif %}
+    {% if field.max_length %}maxlength="{{ field.max_length }}"{% endif %}
+    {% if required %}required{% endif %} {% if readonly %}disabled{% endif %}>
+{% endif %}
+{% if field.prefix or field.suffix %}{% if field.suffix %}<span class="bg-base-100 border-base-200 dark:bg-base-800 dark:border-base-700">{{ field.suffix }}</span>{% endif %}</div>{% endif %}
+{% if field.help_text and not compact %}<div class="leading-relaxed mt-2 text-xs">{{ field.help_text }}</div>{% endif %}
+{% if w.error %}<div class="mt-2 text-red-600 text-xs dark:text-red-500">{{ w.error }}</div>{% endif %}
+{% endmacro %}
+
+{% macro field_label(field, id, readonly) %}
+<label for="{{ id }}" class="block font-semibold text-important">{{ field.label }}{% if field.required and not readonly %}<span class="text-red-600 dark:text-red-500">*</span>{% endif %}</label>
+{% endmacro %}
+
+{% macro row(w) %}
+<div class="field-row group {{ 'errors' if w.error else '' }} border-b border-base-200 flex flex-col gap-2 px-3 py-2.5 last:border-b-0 dark:border-base-800 lg:flex-row" {% if w.show_if %}data-show-if="{{ w.show_if[0] }}" data-values="{{ w.show_if[1] }}"{% endif %}>
+  <div class="lg:min-w-56 lg:w-56 lg:h-[38px] lg:flex lg:items-center lg:self-start">{{ field_label(w.field, "f-" ~ w.name, w.readonly) }}</div>
+  <div class="grow relative min-w-0">{{ control(w) }}</div>
+</div>
+{% endmacro %}
+
+{% macro cell_box(w) %}
+<div class="field-row group {{ 'errors' if w.error else '' }} flex flex-col gap-2 px-3 py-2.5 min-w-0 grow basis-0" {% if w.show_if %}data-show-if="{{ w.show_if[0] }}" data-values="{{ w.show_if[1] }}"{% endif %}>
+  {{ field_label(w.field, "f-" ~ w.name, w.readonly) }}
+  <div class="relative min-w-0">{{ control(w) }}</div>
+</div>
+{% endmacro %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "components.html" import icon, label %}
+{% block heading %}{{ t("Dashboard") }}{% endblock %}
+{% block scripts %}{% if charts %}<script src="{{ base }}/static/vendor/chart.js"></script>{% endif %}{% endblock %}
+{% set card = "bg-white border border-base-200 flex flex-col p-6 rounded-default shadow-xs dark:bg-base-900 dark:border-base-800" %}
+{% block content %}
+{% block before %}{% endblock %}
+<div class="aa-grid mb-4">
+  {% macro stat(item) %}
+    <{{ 'a href="%s"'|format(item.href|e)|safe if item.href else "div" }} class="bg-white border border-base-200 flex flex-col grow p-6 rounded-default shadow-xs dark:bg-base-900 dark:border-base-800 {{ 'cursor-pointer transition-all hover:border-base-300 hover:shadow-md dark:hover:border-base-700' if item.href else '' }}">
+      <span class="text-subtle font-medium flex items-center gap-2">{% if item.icon %}{{ icon(item.icon, "md-18") }}{% endif %}{{ item.title }}</span>
+      <strong class="font-semibold text-2xl text-important tracking-tight">{{ item.value }}</strong>
+      {% if item.progress is defined %}<div class="aa-progress bg-base-100 dark:bg-base-800"><div class="bg-primary-600" style="width: {{ item.progress }}%"></div></div>{% endif %}
+      {% if item.footer %}<span class="text-subtle text-xs">{{ item.footer }}</span>{% endif %}
+    </{{ "a" if item.href else "div" }}>
+  {% endmacro %}
+  {% for item in stats %}{{ stat(item) }}{% endfor %}
+  {% for view, count in counts %}{{ stat({"title": view.name_plural, "value": count, "href": base ~ "/" ~ view.slug}) }}{% endfor %}
+</div>
+{% for chart in charts %}
+  <div class="{{ card }} mb-4">
+    <h2 class="font-semibold text-[15px] text-important mb-4">{{ chart.title }}</h2>
+    <div class="aa-chart"><canvas data-chart="{{ chart.config }}" aria-label="{{ chart.title }}" role="img"></canvas></div>
+  </div>
+{% endfor %}
+{% for table in tables %}
+  <div class="{{ card }} mb-4 overflow-x-auto">
+    <h2 class="font-semibold text-[15px] text-important mb-4">{{ table.title }}</h2>
+    <table class="w-full border-separate border-spacing-none">
+      <thead><tr>{% for h in table.headers %}<th class="text-start font-semibold text-important px-3 py-2">{{ h }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for r in table.rows %}<tr>{% for c in r %}<td class="border-t border-base-200 px-3 py-2 dark:border-base-800">{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>
+  </div>
+{% endfor %}
+{% if recent %}
+  <div class="{{ card }} mb-4">
+    <h2 class="font-semibold text-[15px] text-important mb-4">{{ t("Recent actions") }}</h2>
+    {% for e in recent %}
+      <a class="flex flex-wrap items-center gap-3 border-t border-base-200 py-2 dark:border-base-800" href="{{ base }}/{{ e.view }}/history?id={{ e.object_id|urlencode }}">
+        {{ label(t(e.action), "blue") }}<span class="font-semibold text-important">{{ e.label }}</span><span class="text-subtle ms-auto">{{ e.user }} {{ e.time }}</span>
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}
+{% block after %}{% endblock %}
+{% endblock %}

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "components.html" import button, select_box %}
+{% block heading %}{{ t(meta.label) }}{% endblock %}
+{% block content %}
+<form method="post" action="{{ base }}/{{ view.slug }}/action" class="border border-base-200 rounded-default shadow-xs dark:border-base-800">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="_confirmed" value="1">
+  {% if run %}<input type="hidden" name="run" value="{{ run }}">{% else %}
+    <input type="hidden" name="action" value="{{ name }}">{% for id in ids %}<input type="hidden" name="id" value="{{ id }}">{% endfor %}{% endif %}
+  {% for field in meta.form %}
+    {% set key = "data-" ~ field.name %}{% set value = values.get(key, "") %}
+    <div class="border-b border-base-200 flex flex-col gap-2 px-3 py-2.5 dark:border-base-800 lg:flex-row {{ 'errors group' if field.name in errors else '' }}">
+      <label for="{{ key }}" class="font-semibold text-important lg:w-56">{{ field.label }}</label>
+      <div class="grow">
+        {% if field.kind == "textarea" %}<textarea id="{{ key }}" name="{{ key }}" rows="5" class="{{ cls.textarea }}">{{ value }}</textarea>
+        {% elif field.kind == "boolean" %}<input type="checkbox" id="{{ key }}" name="{{ key }}" value="1" class="{{ cls.switch }}" {% if value == "1" %}checked{% endif %}>
+        {% elif field.kind == "select" %}{{ select_box(key, [("", "---------")] + field.choices, value, cls.select, key) }}
+        {% else %}<input id="{{ key }}" name="{{ key }}" type="{{ field.kind }}" step="any" value="{{ value }}" class="{{ cls.input }}" {% if field.required %}required{% endif %}>{% endif %}
+        {% if field.name in errors %}<div class="mt-2 text-red-600 text-xs">{{ errors[field.name] }}</div>{% endif %}
+      </div>
+    </div>
+  {% endfor %}
+  <div class="flex gap-3 px-3 py-3">
+    {{ button(t("Cancel"), href=base ~ "/" ~ view.slug) }}
+    {{ button(t("Run"), variant="danger" if meta.danger else "primary", class="lg:ml-auto") }}
+  </div>
+</form>
+{% endblock %}

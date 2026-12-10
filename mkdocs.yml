@@ -1,0 +1,57 @@
+site_name: alchemy-admin
+site_description: Админка для SQLAlchemy 2 на FastAPI и Litestar
+docs_dir: docs
+site_dir: site
+theme:
+  name: material
+  language: ru
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: deep purple
+      toggle: {icon: material/weather-night, name: Тёмная тема}
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: deep purple
+      toggle: {icon: material/weather-sunny, name: Светлая тема}
+markdown_extensions:
+  - admonition
+  - tables
+  - toc: {permalink: true}
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.details
+plugins:
+  - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: ["."]
+          options:
+            show_source: false
+            show_root_heading: true
+            members_order: source
+            show_signature_annotations: true
+            separate_signature: true
+nav:
+  - Главная: index.md
+  - Быстрый старт: quickstart.md
+  - Руководство:
+      - Список: guide/list.md
+      - Фильтры: guide/filters.md
+      - Формы: guide/forms.md
+      - Inline-формы: guide/inlines.md
+      - Действия и хуки: guide/actions.md
+      - Права и авторизация: guide/auth.md
+      - Дашборд, меню и страницы: guide/dashboard.md
+      - Файлы, импорт и история: guide/data.md
+      - Внешний вид и языки: guide/customization.md
+  - Продакшен: deployment.md
+  - Справочник API: reference/api.md
+  - Разработка: development.md
+  - План развития: roadmap.md

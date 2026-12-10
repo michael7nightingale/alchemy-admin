@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+{% from "components.html" import button, message %}
+{% block body %}
+<div class="bg-white flex min-h-screen dark:bg-base-900">
+  <div class="flex grow items-center justify-center mx-auto px-4 relative">
+    <div class="w-full sm:w-96">
+      <h1 class="font-semibold mb-8"><span class="block text-font-important-light dark:text-font-important-dark">{{ t("Welcome back to") }}</span><span class="block text-primary-600 text-xl dark:text-primary-500">{{ admin.title }}</span></h1>
+      {% if error %}{{ message(error, "error") }}{% endif %}
+      <form method="post">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% for name, text, type, hint in [("username", t("Username"), "text", "username"), ("password", t("Password"), "password", "current-password")] %}
+          <div class="flex flex-col gap-2 mb-4">
+            <label for="{{ name }}" class="block font-semibold text-important">{{ text }}</label>
+            <input id="{{ name }}" name="{{ name }}" type="{{ type }}" autocomplete="{{ hint }}" required class="{{ cls.input }}" {% if loop.first %}autofocus{% endif %}>
+          </div>
+        {% endfor %}
+        <div class="flex flex-col gap-3 mt-6">{{ button(t("Sign in") ~ " →", variant="primary", class="w-full") }}</div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

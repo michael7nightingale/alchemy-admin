@@ -1,0 +1,42 @@
+{% macro icon(name, class="") %}<span class="material-symbols-outlined {{ class }}" aria-hidden="true">{{ name }}</span>{% endmacro %}
+
+{% macro button(label, href="", variant="default", icon_name="", class="", name="", value="", form="", type="submit", attrs={}) %}
+{% set styles = {
+  "default": "border border-base-200 bg-white shadow-xs text-important dark:border-base-700 dark:bg-transparent hover:bg-base-100/80 dark:hover:bg-base-800/80",
+  "primary": "border bg-primary-600 border-transparent text-white hover:bg-primary-600/80",
+  "danger": "border border-red-600 bg-red-600 text-white hover:bg-red-600/80",
+} %}
+{% set all = "font-medium inline-flex group items-center gap-1 relative rounded-default justify-center whitespace-nowrap cursor-pointer px-3 py-2 " ~ styles[variant] ~ " " ~ class %}
+{% if href %}<a href="{{ href }}" class="{{ all }}" {{ attrs|xmlattr }}>{% else %}<button type="{{ type }}" class="{{ all }}" {% if name %}name="{{ name }}" value="{{ value }}"{% endif %} {% if form %}form="{{ form }}"{% endif %} {{ attrs|xmlattr }}>{% endif %}
+{% if icon_name %}<span class="material-symbols-outlined md-18 -ml-0.5" aria-hidden="true">{{ icon_name }}</span>{% endif %}{{ label }}
+{% if href %}</a>{% else %}</button>{% endif %}
+{% endmacro %}
+
+{% macro label(text, color="gray") %}
+{% set styles = {
+  "green": "bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400",
+  "red": "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400",
+  "yellow": "bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-400",
+  "blue": "bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400",
+  "primary": "bg-primary-100 text-primary-700 dark:bg-primary-500/20 dark:text-primary-400",
+  "gray": "bg-base-500/8 text-base-700 dark:bg-base-500/20 dark:text-base-200",
+} %}
+<span class="inline-block font-semibold h-6 leading-6 px-2 rounded-default text-[11px] uppercase whitespace-nowrap {{ styles.get(color, styles.gray) }}">{{ text }}</span>
+{% endmacro %}
+
+{% macro boolean(value, title) %}
+<span title="{{ title }}" aria-label="{{ title }}" class="inline-flex font-semibold items-center justify-center leading-normal h-6 w-6 !rounded-full {{ 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400' if value else 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400' }}"><span class="material-symbols-outlined">{{ "check_small" if value else "close_small" }}</span></span>
+{% endmacro %}
+
+{% macro message(text, level="success") %}
+<div role="status" class="mb-3 px-3 py-2.5 leading-[18px] rounded-default {{ 'bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400' if level == 'error' else 'bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-400' }}">{{ text }}</div>
+{% endmacro %}
+
+{% macro select_box(name, options, selected, class, id="", disabled=false) %}
+<div class="relative max-w-2xl w-full">
+  <select name="{{ name }}" {% if id %}id="{{ id }}"{% endif %} class="{{ class }}" {% if disabled %}disabled{% endif %}>
+    {% for key, text in options %}<option value="{{ key }}" {% if selected == key %}selected{% endif %}>{{ text }}</option>{% endfor %}
+  </select>
+  <span class="material-symbols-outlined md-18 aa-chevron text-base-400">expand_more</span>
+</div>
+{% endmacro %}
