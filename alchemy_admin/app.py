@@ -204,8 +204,11 @@ class Admin(Handlers):
             if view.slug in self.views or view.slug in RESERVED:
                 raise ValueError(f"duplicate or reserved slug: {view.slug}")
             view.admin = self
-            for inline in view.inlines:
+            pending = list(view.inlines)
+            while pending:
+                inline = pending.pop()
                 inline.admin = self
+                pending.extend(inline.inlines)
             self.views[view.slug] = view
             parts: list[Any] = [view, *view.inlines]
             storages = [s for v in parts for s in v.file_fields.values()]

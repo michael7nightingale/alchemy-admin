@@ -49,36 +49,34 @@
 <div class="inline-row border border-base-200 rounded-default shadow-xs mb-3 dark:border-base-800">
   <input type="hidden" name="{{ line.prefix }}_id" value="{{ line.id }}">
   {% for w in line.widgets %}{{ row(w) }}{% endfor %}
+  {% if line.nested %}<div class="px-3 pt-3">{% for nested in line.nested %}{{ inline_block(nested) }}{% endfor %}</div>{% endif %}
   {% if item.can_delete %}<label class="flex items-center gap-2 px-3 py-2"><input type="checkbox" name="{{ line.prefix }}_delete" value="1" class="{{ cls.checkbox }}" {% if line.delete %}checked{% endif %}>{{ t("Delete") }}</label>{% endif %}
 </div>
 {% endmacro %}
 {% macro inline_block(item) %}
-<section class="inline mb-6" data-next="{{ item.next }}">
+<section class="inline mb-6" data-next="{{ item.next }}" data-placeholder="{{ item.placeholder }}">
   <h2 class="bg-base-100 flex flex-row font-semibold h-[38px] gap-1 items-center mb-4 px-3 rounded-default text-important dark:bg-white/[.02]">{{ item.title }}</h2>
-  {% if item.stacked %}
-    <div class="inline-rows">{% for line in item.rows %}{{ inline_stack(item, line) }}{% endfor %}</div>
-    {% if item.can_add %}<template>{{ inline_stack(item, item.blank) }}</template>
-      <button type="button" data-add-row class="cursor-pointer flex gap-2 items-center font-medium px-3 py-2 text-primary-600 dark:text-primary-500">{{ icon("add", "md-18") }}{{ t("Add row") }}</button>{% endif %}
-  {% else %}
-  <div class="border border-base-200 overflow-x-auto shadow-xs rounded-default scrollbar-default dark:border-base-800">
-    <table class="bg-white w-full border-separate border-spacing-none dark:bg-base-900">
-      <thead><tr>
-        {% for w in item.blank.widgets %}<th class="align-middle border-b border-base-200 font-semibold px-1.5 first:ps-3 py-2 text-start text-important text-sm whitespace-nowrap dark:border-base-800">{{ w.field.label }}{% if w.field.required %}<span class="text-red-600">*</span>{% endif %}</th>{% endfor %}
-        <th class="align-middle border-b border-base-200 font-semibold px-3 py-2 text-start text-important text-sm w-px dark:border-base-800">{{ t("Delete") }}</th>
-      </tr></thead>
-      <tbody class="inline-rows">{% for line in item.rows %}{{ inline_row(item, line) }}{% endfor %}</tbody>
-    </table>
-    {% if item.can_add %}
-      <template>{{ inline_row(item, item.blank) }}</template>
-      <button type="button" data-add-row class="cursor-pointer flex gap-2 items-center font-medium px-3 py-2 text-primary-600 dark:text-primary-500">{{ icon("add", "md-18") }}{{ t("Add row") }}</button>
+  <div class="inline-body {{ '' if item.stacked else 'border border-base-200 overflow-x-auto shadow-xs rounded-default scrollbar-default dark:border-base-800' }}">
+    {% if item.stacked %}
+      <div class="inline-rows">{% for line in item.rows %}{{ inline_stack(item, line) }}{% endfor %}</div>
+      {% if item.can_add %}<template>{{ inline_stack(item, item.blank) }}</template>{% endif %}
+    {% else %}
+      <table class="bg-white w-full border-separate border-spacing-none dark:bg-base-900">
+        <thead><tr>
+          {% for w in item.blank.widgets %}<th class="align-middle border-b border-base-200 font-semibold px-1.5 first:ps-3 py-2 text-start text-important text-sm whitespace-nowrap dark:border-base-800">{{ w.field.label }}{% if w.field.required %}<span class="text-red-600">*</span>{% endif %}</th>{% endfor %}
+          <th class="align-middle border-b border-base-200 font-semibold px-3 py-2 text-start text-important text-sm w-px dark:border-base-800">{{ t("Delete") }}</th>
+        </tr></thead>
+        <tbody class="inline-rows">{% for line in item.rows %}{{ inline_row(item, line) }}{% endfor %}</tbody>
+      </table>
+      {% if item.can_add %}<template>{{ inline_row(item, item.blank) }}</template>{% endif %}
     {% endif %}
+    {% if item.can_add %}<button type="button" data-add-row class="cursor-pointer flex gap-2 items-center font-medium px-3 py-2 text-primary-600 dark:text-primary-500">{{ icon("add", "md-18") }}{{ t("Add row") }}</button>{% endif %}
   </div>
-  {% endif %}
 </section>
 {% endmacro %}
 {% block content %}
 {% if errors %}{{ message(errors.get("") or t("Please correct the errors below."), "error") }}{% endif %}
-<form method="post" id="record" {% if multipart %}enctype="multipart/form-data"{% endif %}>
+<form method="post" id="record" data-guard {% if multipart %}enctype="multipart/form-data"{% endif %}>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if tabs[0][0] %}
     <div class="flex mb-4">

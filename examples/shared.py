@@ -142,6 +142,7 @@ class ProductView(ModelView[Product]):
         ("Out of stock", lambda stmt: stmt.where(Product.in_stock.is_(False))),
     ]
     list_editable = [Product.price, Product.in_stock]
+    bulk_edit_fields = [Product.status, Product.category, Product.in_stock]
     list_details = [Product.description]
     ordering = [Product.created_at.desc()]
     badges = {Product.status: {Status.ACTIVE: "green", Status.DRAFT: "yellow", Status.ARCHIVED: "gray"}}

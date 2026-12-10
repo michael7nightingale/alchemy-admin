@@ -105,11 +105,15 @@ document.addEventListener("click", (e) => {
   const button = e.target.closest("[data-add-row]");
   if (!button) return;
   const section = button.closest(".inline");
-  const holder = document.createElement("tbody");
-  holder.innerHTML = section.querySelector("template").innerHTML.replaceAll("__i__", section.dataset.next++);
-  const row = holder.querySelector("tr") ?? holder.firstElementChild;
-  section.querySelector(".inline-rows").append(row);
+  // ":scope >" keeps a nested block from picking up the template of the block inside it.
+  const body = section.querySelector(":scope > .inline-body");
+  // A <template> parses both table rows and block markup as written.
+  const holder = document.createElement("template");
+  holder.innerHTML = body.querySelector(":scope > template").innerHTML.replaceAll(section.dataset.placeholder, section.dataset.next++);
+  const row = holder.content.firstElementChild;
+  body.querySelector(":scope > .inline-rows, :scope > table > .inline-rows").append(row);
   row.querySelectorAll(".picker:not([data-readonly])").forEach(initPicker);
+  row.querySelectorAll(".aa-tags").forEach(initTags);
 });
 
 // Tabs.
@@ -274,11 +278,6 @@ function initTags(box) {
   draw();
 }
 document.querySelectorAll(".aa-tags").forEach(initTags);
-document.addEventListener("click", (e) => {
-  if (e.target.closest("[data-add-row]")) {
-    e.target.closest(".inline").querySelector(".inline-rows").lastElementChild?.querySelectorAll(".aa-tags").forEach(initTags);
-  }
-});
 
 // Slug: follows its source until edited by hand.
 const slugify = (text) => {
@@ -317,3 +316,48 @@ document.addEventListener("change", (e) => {
     sheet.querySelectorAll(`[name="${prefix}_preset"]`).forEach((i) => (i.checked = false));
   }
 });
+
+// Warn before leaving a page with unsaved edits.
+let dirty = false;
+const guarded = (e) => e.target.closest?.("[data-guard]") && !e.target.matches("[name=id], [name=action], [data-check-all]");
+document.addEventListener("input", (e) => { if (guarded(e)) dirty = true; });
+document.addEventListener("change", (e) => { if (guarded(e)) dirty = true; });
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-guard] .picker button, [data-guard] [data-add-row], [data-guard] .aa-tags button")) dirty = true;
+});
+document.addEventListener("submit", (e) => { if (!e.defaultPrevented) dirty = false; });
+window.addEventListener("beforeunload", (e) => { if (dirty) e.preventDefault(); });
+
+// Column chooser and saved views, remembered in this browser.
+const tools = document.querySelector("[data-list-tools]");
+if (tools) {
+  const slug = tools.dataset.listTools;
+  const read = (key) => { try { return JSON.parse(localStorage.getItem(`aa-${key}-${slug}`)) ?? []; } catch { return []; } };
+  const write = (key, value) => localStorage.setItem(`aa-${key}-${slug}`, JSON.stringify(value));
+  const hidden = new Set(read("hidden"));
+  const apply = () => document.querySelectorAll("[data-col]").forEach((cell) => (cell.hidden = hidden.has(cell.dataset.col)));
+  tools.querySelectorAll("[data-column]").forEach((box) => {
+    box.checked = !hidden.has(box.dataset.column);
+    box.addEventListener("change", () => {
+      hidden[box.checked ? "delete" : "add"](box.dataset.column);
+      write("hidden", [...hidden]);
+      apply();
+    });
+  });
+  apply();
+
+  const list = tools.querySelector("[data-saved-views]");
+  const draw = () => list.replaceChildren(...read("views").map(({ name, query }, i) => {
+    const row = Object.assign(document.createElement("div"), { className: "flex items-center gap-2 px-2 py-1" });
+    const link = Object.assign(document.createElement("a"), { href: `${location.pathname}?${query}`, textContent: name, className: "grow" });
+    const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "✕", ariaLabel: "✕" });
+    remove.addEventListener("click", () => { write("views", read("views").filter((_, j) => j !== i)); draw(); });
+    row.append(link, remove);
+    return row;
+  }));
+  tools.querySelector("[data-save-view]").addEventListener("click", () => {
+    const name = prompt(tools.dataset.saveLabel);
+    if (name) { write("views", [...read("views"), { name, query: tools.dataset.query }]); draw(); }
+  });
+  draw();
+}

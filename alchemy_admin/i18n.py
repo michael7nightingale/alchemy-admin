@@ -31,7 +31,15 @@ RU = {
     "You do not have permission to edit": "Нет прав на редактирование",
     "Unknown or forbidden action": "Неизвестное или запрещённое действие",
     "The form has expired. Reload the page and try again.": "Форма устарела. Обновите страницу.",
-    "Add row": "Добавить строку",
+    "Add row": "Добавить строку", "Edit selected": "Изменить выбранные",
+    "Tick at least one field to change.": "Отметьте хотя бы одно поле для изменения.",
+    "Enter a whole number.": "Введите целое число.", "Enter a number.": "Введите число.",
+    "Enter a valid date.": "Введите дату.", "Enter a valid date and time.": "Введите дату и время.",
+    "Enter a valid time.": "Введите время.", "Enter a valid UUID.": "Введите корректный UUID.",
+    "Enter valid JSON.": "Введите корректный JSON.", "Use the format D HH:MM:SS.": "Формат: Д ЧЧ:ММ:СС.",
+    "Choose one of the options.": "Выберите один из вариантов.",
+    "Saved views": "Мои фильтры", "Save current view": "Сохранить текущий", "Name of this view": "Название",
+    "Columns": "Колонки", "Skip to content": "К содержимому",
     "Changed by someone else, now: {value}. Save again to overwrite.":
         "Изменено другим пользователем, сейчас: {value}. Сохраните ещё раз, чтобы перезаписать.",
     "The database rejected the change. A value may already exist or be required.":

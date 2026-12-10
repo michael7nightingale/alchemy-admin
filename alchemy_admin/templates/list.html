@@ -2,7 +2,7 @@
 {% from "components.html" import icon, button, label, boolean, select_box %}
 {% from "widgets.html" import control with context %}
 {% block title %}{{ view.name_plural }} · {{ admin.title }}{% endblock %}
-{% block heading %}{{ view.name_plural }}<span class="font-medium ms-2 text-subtle text-xs">{{ page.total }}</span>{% endblock %}
+{% block heading %}{{ view.name_plural }}{% if page.total is not none %}<span class="font-medium ms-2 text-subtle text-xs">{{ page.total }}</span>{% endif %}{% endblock %}
 {% macro confirm_attr(meta) %}{% if meta.confirm %}data-confirm="{{ t(meta.confirm) }}"{% endif %}{% endmacro %}
 {% block tools %}
   {% for key, meta in toolbar.items() %}
@@ -21,6 +21,19 @@
   {% for name, _ in view.list_tabs %}<a href="{{ url(tab=loop.index0, page=None) }}" class="aa-tab px-2.5 py-[5px] rounded-default" aria-selected="{{ 'true' if params.get('tab', '0') == loop.index0|string else 'false' }}">{{ name }}</a>{% endfor %}
 </nav>
 {% endif %}
+<div class="flex justify-end gap-2 mb-2 relative z-10" data-list-tools="{{ view.slug }}" data-query="{{ query }}" data-save-label="{{ t('Name of this view') }}">
+  <details class="aa-menu"><summary class="cursor-pointer flex items-center gap-1 px-2 py-1 rounded-default hover:text-primary-600">{{ icon("bookmark", "md-18") }}{{ t("Saved views") }}</summary>
+    <div class="aa-menu-panel bg-white border border-base-200 rounded-default shadow-lg p-2 dark:bg-base-800 dark:border-base-700">
+      <div data-saved-views></div>
+      <button type="button" data-save-view class="cursor-pointer w-full text-start px-2 py-1 font-medium text-primary-600">{{ t("Save current view") }}</button>
+    </div>
+  </details>
+  <details class="aa-menu"><summary class="cursor-pointer flex items-center gap-1 px-2 py-1 rounded-default hover:text-primary-600">{{ icon("view_column", "md-18") }}{{ t("Columns") }}</summary>
+    <div class="aa-menu-panel bg-white border border-base-200 rounded-default shadow-lg p-2 dark:bg-base-800 dark:border-base-700">
+      {% for name in view.list_display %}<label class="flex items-center gap-2 px-2 py-1"><input type="checkbox" data-column="{{ name }}" checked class="{{ cls.checkbox }}" {% if loop.first %}disabled{% endif %}>{{ view.column_label(name) }}</label>{% endfor %}
+    </div>
+  </details>
+</div>
 {% if view.search_fields or filters %}
 <div class="flex flex-col flex-wrap gap-3 mb-4 sm:flex-row lg:border lg:border-base-200 lg:dark:border-base-800 lg:-mb-8 lg:p-3 lg:pb-11 lg:rounded-t-default">
   {% if view.search_fields %}
@@ -46,7 +59,7 @@
   {% for chip in chips %}<a href="{{ chip.url }}" class="aa-chip bg-base-100 rounded-default text-important font-medium dark:bg-base-800" title="{{ t('Remove') }}"><span class="text-subtle">{{ chip.label }}:</span> {{ chip.text }} <span aria-hidden="true">✕</span></a>{% endfor %}
 </div>
 {% endif %}
-<form method="post" action="{{ base }}/{{ view.slug }}/action" class="group" id="bulk">
+<form method="post" action="{{ base }}/{{ view.slug }}/action" class="group" id="bulk" data-guard>
   <button type="submit" disabled hidden></button>{# pressing Enter in a cell must not run an action #}
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if page.rows %}
@@ -59,7 +72,7 @@
           {% if actions %}<th class="align-middle font-semibold py-2 text-start ps-3 w-px"><input type="checkbox" data-check-all class="{{ cls.checkbox }}" aria-label="{{ t('Select all') }}"></th>{% endif %}
           {% for name in view.list_display %}
             {% set column = view.columns.get(name) %}
-            <th class="align-middle font-semibold py-2 px-3 text-start text-important whitespace-nowrap {{ 'aa-' ~ column.align if column and column.align else ('aa-right' if column and column.style in ('money', 'number') else '') }}" scope="col">
+            <th data-col="{{ name }}" class="align-middle font-semibold py-2 px-3 text-start text-important whitespace-nowrap {{ 'aa-' ~ column.align if column and column.align else ('aa-right' if column and column.style in ('money', 'number') else '') }}" scope="col">
               {% if name in view.sortable %}
                 {% set current = params.get("sort") %}
                 <a class="flex items-center gap-1" href="{{ url(sort=('-' ~ name) if current == name else name, page=None) }}">{{ view.column_label(name) }}
@@ -80,7 +93,7 @@
           {% if actions %}<td class="align-middle ps-3 py-2 text-start border-t border-base-200 dark:border-base-800"><input type="checkbox" name="id" value="{{ row.id }}" class="action-select {{ cls.checkbox }}" aria-label="{{ row.cells[0].text }}"></td>{% endif %}
           {% for cell in row.cells %}
             {% set name = view.list_display[loop.index0] %}
-            <td class="align-middle border-t border-base-200 font-normal px-3 py-1.5 h-[45px] text-start whitespace-nowrap dark:border-base-800 {{ 'aa-' ~ cell.align if cell.align else '' }}">
+            <td data-col="{{ name }}" class="align-middle border-t border-base-200 font-normal px-3 py-1.5 h-[45px] text-start whitespace-nowrap dark:border-base-800 {{ 'aa-' ~ cell.align if cell.align else '' }}">
               {% if name in editable and not view.is_readonly(name, False) %}
                 {% if name == editable[0] %}<input type="hidden" name="edit-{{ index }}-_id" value="{{ row.id }}">{% endif %}
                 {{ control({"field": view.fields[name], "name": "edit-" ~ index ~ "-" ~ name, "value": row.widgets[name], "readonly": False, "error": "", "was": row.was[name], "options_url": base ~ "/" ~ view.slug ~ "/options/" ~ name}, true) }}
@@ -206,7 +219,7 @@
       {% elif number == page.page %}<span class="font-semibold text-primary-600 underline">{{ number }}</span>
       {% else %}<a class="hover:text-primary-600" href="{{ url(page=number) }}">{{ number }}</a>{% endif %}
     {% endfor %}
-    <span class="text-subtle ms-auto">{{ t("Page {page} of {pages}", page=page.page, pages=page.pages) }}</span>
+    {% if page.total is not none %}<span class="text-subtle ms-auto">{{ t("Page {page} of {pages}", page=page.page, pages=page.pages) }}</span>{% endif %}
   </div>
 </nav>
 {% endif %}

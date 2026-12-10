@@ -15,7 +15,7 @@ from types import MappingProxyType
 from typing import Any, Callable, Generic, Mapping, Sequence, TypeVar, get_args, get_origin
 
 from sqlalchemy import Select, String, and_, cast, func, inspect, or_, select
-from sqlalchemy.orm import Session, object_session, with_parent
+from sqlalchemy.orm import Session, object_session, selectinload, with_parent
 from sqlalchemy.orm.attributes import QueryableAttribute
 
 from .config import (
@@ -54,6 +54,15 @@ def default_label(obj: Any) -> str:
 ModelT = TypeVar("ModelT")
 
 
+def pluralize(name: str) -> str:
+    """English plural for default titles; set ``name_plural`` for other languages."""
+    if re.search(r"(s|x|z|ch|sh)$", name, re.I):
+        return name + "es"
+    if re.search(r"[^aeiou]y$", name, re.I):
+        return name[:-1] + "ies"
+    return name + "s"
+
+
 class ModelView(FormMixin, Generic[ModelT]):
     """Admin section for one model: ``class UserView(ModelView[User])``.
 
@@ -80,6 +89,10 @@ class ModelView(FormMixin, Generic[ModelT]):
     ordering: Sequence[Any] = ()  # "-created_at" or Model.created_at.desc()
     ordering_field: FieldRef | None = None  # integer column: rows can be dragged
     per_page: int = 25
+    show_total: bool = True  # False skips COUNT(*) on huge tables
+    count_on_dashboard: bool = True
+    search_in_palette: bool = True
+    bulk_edit_fields: Sequence[FieldRef] = ()  # editable for all selected records at once
 
     # form
     form_fields: Sequence[FieldRef] | None = None
@@ -133,7 +146,7 @@ class ModelView(FormMixin, Generic[ModelT]):
         mapper = self.mapper = inspect(self.model)
         cls_name = self.model.__name__
         self.name = self.name or re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", cls_name)
-        self.name_plural = self.name_plural or self.name + "s"
+        self.name_plural = self.name_plural or pluralize(self.name)
         self.slug = self.slug or re.sub(r"\W+", "-", self.name_plural.lower())
         self.pk_columns = list(mapper.primary_key)
         self.pk_names = [mapper.get_property_by_column(c).key for c in self.pk_columns]
@@ -220,7 +233,7 @@ class ModelView(FormMixin, Generic[ModelT]):
                     self.columns[name] = column
                 names.append(name)
             self.list_display = names
-        for attr in ("search_fields", "list_editable", "list_details", "form_fields", "exclude",
+        for attr in ("bulk_edit_fields", "search_fields", "list_editable", "list_details", "form_fields", "exclude",
                      "readonly_fields", "richtext_fields"):
             value = getattr(self, attr)
             if value is not None:
@@ -410,6 +423,11 @@ class ModelView(FormMixin, Generic[ModelT]):
             for key, value in vars(cls).items():
                 if meta := getattr(value, "_action", None):
                     found[key] = meta
+        if self.bulk_edit_fields:
+            found["edit_selected"] = {
+                "label": "Edit selected", "danger": False, "permission": "edit", "icon": "edit",
+                "confirm": None, "location": ("bulk",), "form": [],
+            }
         found["delete_selected"] = {
             "label": "Delete selected", "danger": True, "permission": "delete", "icon": "delete",
             "confirm": "Delete the selected records?", "location": ("bulk",), "form": [],
@@ -495,6 +513,18 @@ class ModelView(FormMixin, Generic[ModelT]):
         for item in self.filters:
             stmt = item.apply(self, stmt, params)
         return stmt
+
+    def eager(self, stmt: Select) -> Select:
+        """Load relations shown in the list in one query each, unless ``get_query`` chose loaders."""
+        if stmt._with_options:
+            return stmt
+        subtitles = [c.subtitle for c in self.columns.values() if c.subtitle]
+        names = {n.partition(".")[0] for n in [*self.list_display, *self.list_details, *subtitles]}
+        relations = [
+            selectinload(getattr(self.model, r.key)) for r in self.mapper.relationships
+            if r.key in names and r.lazy in ("select", True)
+        ]
+        return stmt.options(*relations) if relations else stmt
 
     def sorted_query(self, stmt: Select, sort: str) -> Select:
         keys = [sort] if sort and sort.lstrip("-") in self.sortable else self.ordering
@@ -629,14 +659,22 @@ class ModelView(FormMixin, Generic[ModelT]):
 
     def fetch_page(self, session: Session, request: Any, params: Mapping[str, str]) -> dict:
         stmt = self.filtered_query(request, params)
-        total = session.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
-        pages = max(1, -(-total // self.per_page))
         try:
-            page = min(max(int(params.get("page", 1)), 1), pages)
+            page = max(int(params.get("page", 1)), 1)
         except ValueError:
             page = 1
-        stmt = self.sorted_query(stmt, params.get("sort", ""))
-        objects = list(session.scalars(stmt.limit(self.per_page).offset((page - 1) * self.per_page)).unique())
+        total = None
+        if self.show_total:
+            total = session.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
+            pages = max(1, -(-total // self.per_page))
+            page = min(page, pages)
+        stmt = self.eager(self.sorted_query(stmt, params.get("sort", "")))
+        extra = 0 if self.show_total else 1  # one more row tells whether there is a next page
+        found = session.scalars(stmt.limit(self.per_page + extra).offset((page - 1) * self.per_page))
+        objects = list(found.unique())
+        if not self.show_total:
+            pages = page + (len(objects) > self.per_page)
+            objects = objects[: self.per_page]
         editable = self.list_editable if self.has_permission(request, "edit") else []
         rows = []
         for obj in objects:
@@ -700,11 +738,18 @@ class Inline(ModelView[ModelT]):
         rel = parent.mapper.relationships[self.relation]
         if rel.direction.name != "ONETOMANY" or not rel.uselist or rel.mapper.class_ is not self.model:
             raise ValueError(f"{self.relation} is not a one-to-many to {self.model.__name__}")
+        if self.inlines:
+            self.stacked = True  # a table row cannot hold another table
+            if any(child.file_fields for child in self.inlines):
+                raise ValueError("file fields are supported in the first level of inlines only")
         remote = set(rel.remote_side)
         back = {
             r.key for r in self.mapper.relationships
             if r.direction.name == "MANYTOONE" and set(r.local_columns) <= remote
         }
+        # The key pointing at the parent is filled by the relationship, with or without a backref.
+        table_columns = set(self.mapper.columns)
+        back |= {self.mapper.get_property_by_column(c).key for c in remote if c in table_columns}
         self.form_fields = [n for n in self.form_fields if n not in back]
         parent.form_fields = [n for n in parent.form_fields if n != self.relation]
         parent.tabs = [
@@ -735,50 +780,67 @@ class Inline(ModelView[ModelT]):
                 return False
         return True
 
-    def row_indexes(self, form: Any) -> list[str]:
-        pattern = re.compile(rf"inline-{re.escape(self.relation)}-(\d+)-_id")
+    def row_prefix(self, prefix: str, index: str) -> str:
+        return f"{prefix}inline-{self.relation}-{index}-"
+
+    def row_indexes(self, form: Any, prefix: str = "") -> list[str]:
+        pattern = re.compile(rf"{re.escape(prefix)}inline-{re.escape(self.relation)}-(\d+)-_id")
         found = {m.group(1) for key in form if (m := pattern.fullmatch(key))}
         return sorted(found, key=int)
 
     def collect_rows(self, session: Session, request: Any, parent_obj: Any, form: Any,
-                     written: list) -> tuple[list, dict]:
+                     written: list, prefix: str = "") -> tuple[list, dict]:
+        """Rows as ``(obj, changes, nested)``; ``changes`` is None for a row to delete."""
         existing = {self.object_id(o): o for o in self.children(session, request, parent_obj)}
         rows: list = []
         errors: dict[str, str] = {}
-        for index in self.row_indexes(form):
-            prefix = f"inline-{self.relation}-{index}-"
-            row_id = form[prefix + "_id"]
+        for index in self.row_indexes(form, prefix):
+            row = self.row_prefix(prefix, index)
+            row_id = form[row + "_id"]
             obj = existing.get(row_id)
             if row_id and obj is None:
                 errors[""] = self.t("The record no longer exists.")
                 continue
-            if form.get(prefix + "_delete"):
+            if form.get(row + "_delete"):
                 if obj is not None and self.has_permission(request, "delete"):
-                    rows.append((obj, None))
+                    rows.append((obj, None, []))
                 continue
             if not self.has_permission(request, "edit" if obj is not None else "create"):
                 continue
-            if obj is None and self._blank(form, prefix):
+            nested = []
+            for child in self.inlines:
+                if child.has_permission(request, "view"):
+                    child_rows, child_errors = child.collect_rows(session, request, obj, form, written, row)
+                    nested.append((child, child_rows))
+                    errors.update(child_errors)
+            if obj is None and self._blank(form, row) and not any(r for _, r in nested):
                 continue
-            data, row_errors = self.collect(session, request, obj, form, written, prefix)
+            data, row_errors = self.collect(session, request, obj, form, written, row)
             errors.update(row_errors)
-            rows.append((obj, data))
+            rows.append((obj, data, nested))
         return rows, errors
 
     def apply(self, session: Session, request: Any, parent_obj: Any, rows: list) -> None:
         collection = getattr(parent_obj, self.relation)
-        for obj, data in rows:
+        for obj, data, nested in rows:
             if data is None:
                 self.before_delete(session, obj, request)
                 self.forget_files(request, obj)
-                collection.remove(obj)
-                session.delete(obj)
+                # Doing both breaks the flush when the row has unloaded children of its own.
+                if self.parent.mapper.relationships[self.relation].cascade.delete_orphan:
+                    collection.remove(obj)
+                else:
+                    session.delete(obj)
                 continue
             created = obj is None
             if created:
                 obj = self.model()
+            else:
+                self.forget_files(request, obj, data)
             for name, value in data.items():
                 setattr(obj, name, value)
             if created:
                 (collection.add if isinstance(collection, set) else collection.append)(obj)
             self.before_save(session, obj, data, created, request)
+            for child, child_rows in nested:
+                child.apply(session, request, obj, child_rows)

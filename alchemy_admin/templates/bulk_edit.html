@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "components.html" import button, message %}
+{% from "widgets.html" import control with context %}
+{% block heading %}{{ t("Edit selected") }}: {{ ids|length }}{% endblock %}
+{% block content %}
+{% if errors %}{{ message(errors.get("") or t("Please correct the errors below."), "error") }}{% endif %}
+<form method="post" action="{{ base }}/{{ view.slug }}/action" class="border border-base-200 rounded-default shadow-xs dark:border-base-800">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="_confirmed" value="1">
+  <input type="hidden" name="action" value="edit_selected">
+  {% for id in ids %}<input type="hidden" name="id" value="{{ id }}">{% endfor %}
+  {% for w in widgets %}
+    <div class="border-b border-base-200 flex flex-col gap-2 px-3 py-2.5 dark:border-base-800 lg:flex-row {{ 'errors group' if w.error else '' }}">
+      <label class="flex items-center gap-2 font-semibold text-important lg:w-56"><input type="checkbox" name="apply-{{ w.field.name }}" value="1" class="{{ cls.checkbox }}" {% if w.apply %}checked{% endif %}>{{ w.field.label }}</label>
+      <div class="grow">{{ control(w, true) }}</div>
+    </div>
+  {% endfor %}
+  <div class="flex gap-3 px-3 py-3">
+    {{ button(t("Cancel"), href=base ~ "/" ~ view.slug) }}
+    {{ button(t("Apply"), variant="primary", class="lg:ml-auto") }}
+  </div>
+</form>
+{% endblock %}

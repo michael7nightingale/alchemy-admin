@@ -75,3 +75,10 @@ trix-toolbar .trix-button-group--file-tools { display: none !important; }
 .aa-pill span { padding: 3px 9px; border-radius: inherit; }
 .aa-pill input:checked + span { background: var(--color-primary-600); color: #fff; }
 .aa-pill input:focus-visible + span { outline: 2px solid var(--color-primary-600); }
+.aa-menu { position: relative; }
+.aa-menu summary { list-style: none; }
+.aa-menu summary::-webkit-details-marker { display: none; }
+.aa-menu-panel { position: absolute; right: 0; min-width: 220px; z-index: 80; white-space: nowrap; }
+.aa-skip { position: absolute; left: -9999px; }
+.aa-skip:focus { left: 8px; top: 8px; z-index: 2000; background: var(--color-primary-600); color: #fff; padding: 8px 12px; border-radius: 6px; }
+:is(a, button, summary):focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 2px; }

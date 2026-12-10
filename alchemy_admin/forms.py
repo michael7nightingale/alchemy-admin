@@ -9,6 +9,14 @@ from sqlalchemy.orm import Session, object_session, with_parent
 from .fields import parse, to_input
 
 
+PARSE_ERRORS = {
+    "integer": "Enter a whole number.", "number": "Enter a number.", "decimal": "Enter a number.",
+    "date": "Enter a valid date.", "datetime": "Enter a valid date and time.", "time": "Enter a valid time.",
+    "uuid": "Enter a valid UUID.", "json": "Enter valid JSON.", "interval": "Use the format D HH:MM:SS.",
+    "enum": "Choose one of the options.", "choice": "Choose one of the options.",
+}
+
+
 class ValidationError(Exception):
     """Raise from hooks and actions: ``ValidationError({"field": "msg"})``.
 
@@ -96,7 +104,7 @@ class FormMixin:
                 prefix: str = "", only: list[str] | None = None) -> tuple[dict, dict]:
         """Validate submitted values. Returns ``(changes, errors)`` without touching ``obj``."""
         created = obj is None
-        initial = None if created else self.form_values(obj, request=request)
+        initial: dict[str, Any] = {} if created else self.form_values(obj, request=request)
         data: dict[str, Any] = {}
         errors: dict[str, str] = {}
         required_text = self.t("This field is required.")
@@ -124,7 +132,7 @@ class FormMixin:
                             continue
                 if field.kind == "relation":
                     ids = [i for i in form.getlist(key) if i]
-                    if initial is not None and ids == [o["id"] for o in initial[name]]:
+                    if not created and ids == [o["id"] for o in initial[name]]:
                         continue
                     related = [self._related_object(session, request, field, i) for i in ids]
                     if required and not related:
@@ -162,11 +170,16 @@ class FormMixin:
                         errors[key] = required_text
                     continue
                 # Untouched inputs are not reassigned: no precision loss, no spurious updates.
-                if initial is not None and raw.replace("\r\n", "\n") == initial[name]:
+                if not created and raw.replace("\r\n", "\n") == initial[name]:
                     continue
                 if raw == "" and created and field.has_default:
                     continue
-                value = parse(field, raw)
+                try:
+                    value = parse(field, raw)
+                except ValueError as exc:
+                    message = PARSE_ERRORS.get(field.kind)
+                    errors[key] = self.t(message) if message else self.t("Invalid value: {error}", error=exc)
+                    continue
                 if value not in (None, "", []):
                     for check in field.validators:
                         check(value)
@@ -180,7 +193,7 @@ class FormMixin:
                 else:
                     data[name] = value
             except ValueError as exc:
-                errors[key] = self.t("Invalid value: {error}", error=exc)
+                errors[key] = self.t("Invalid value: {error}", error=self.t(str(exc)))
         return data, errors
 
     def refill(self, session: Session, request: Any, values: dict, form: Any, created: bool,
@@ -236,7 +249,7 @@ class FormMixin:
             raise ValidationError(errors)
         changes = self.describe_changes(obj, data)
         for inline, rows in rows_by_inline:
-            if rows and any(item is None or values for item, values in rows):
+            if any(item is None or values is None or values or nested for item, values, nested in rows):
                 changes[inline.name_plural] = ["", self.t("Changed rows: {n}", n=len(rows))]
         if created:
             obj = self.model()
@@ -256,6 +269,27 @@ class FormMixin:
             self.admin.record(session, request, self, "create" if created else "update",
                               self.object_id(obj), self.label(obj), changes)
         return self.object_id(obj)
+
+    def update_selected(self, session: Session, request: Any, ids: list[str], names: list[str],
+                        form: Any) -> int:
+        """Give every selected record the same values for ``names``. All or nothing."""
+        count = 0
+        for object_id in ids:
+            obj = self.get_object(session, request, object_id)
+            if obj is None:
+                continue
+            data, errors = self.collect(session, request, obj, form, [], "bulk-", names)
+            if errors:
+                raise ValidationError({k.removeprefix("bulk-"): v for k, v in errors.items()})
+            changes = self.describe_changes(obj, data)
+            for name, value in data.items():
+                setattr(obj, name, value)
+            self.before_save(session, obj, data, False, request)
+            session.flush()
+            self.after_save(session, obj, False, request)
+            self.admin.record(session, request, self, "update", object_id, self.label(obj), changes)
+            count += 1
+        return count
 
     def update_rows(self, session: Session, request: Any, form: Any) -> int:
         """Save ``list_editable`` cells. All rows or none."""

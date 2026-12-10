@@ -46,7 +46,7 @@ def test_list_editable_filters_and_reorder(env):  # noqa: F811
     token = login(client)
     data = {"csrf": token, "edit-0-_id": "1", "edit-0-price": "77.70", "edit-0-in_stock": "0",
             "edit-1-_id": "2", "edit-1-price": "oops", "edit-1-in_stock": "1"}
-    assert "Invalid value" in client.post("/admin/products/bulk-update", data=data).text
+    assert "Enter a number." in client.post("/admin/products/bulk-update", data=data).text
     with Session(engine) as s:
         assert s.get(Product, 1).price != Decimal("77.70")  # all or nothing
     assert "Saved rows: 1" in client.post(

@@ -1,7 +1,7 @@
 """Request handlers, mixed into ``Admin``."""
 
 # View attributes are normalized to plain names at startup, see views.py.
-# mypy: disable-error-code="arg-type,call-arg,index,operator,return-value,union-attr"
+# mypy: disable-error-code="arg-type,call-arg,index,misc,operator,return-value,union-attr"
 
 import inspect
 import json
@@ -93,7 +93,7 @@ class Handlers:
         await self.require_user(request)
         views = [v for v in self.views.values() if v.show_in_menu and v.has_permission(request, "view")]
         counts = []
-        for view in views:
+        for view in (v for v in views if v.count_on_dashboard):
             count = await view.db.run(
                 lambda s, v=view: s.scalar(select(func.count()).select_from(v.get_query(request).subquery()))
             )
@@ -304,43 +304,55 @@ class Handlers:
                     stmt = related.get_query(request).limit(200)
                     widget["options"] = [view.option(o) for o in session.scalars(stmt).unique()]
 
-            inlines = []
-            for inline in view.inlines:
-                if not inline.has_permission(request, "view"):
-                    continue
-                can_edit = editable and inline.has_permission(request, "edit")
-                can_add = editable and inline.has_permission(request, "create")
+            def block(inline: ModelView, parent_obj: Any, prefix: str, depth: int, path: str,
+                      parent_editable: bool) -> dict:
+                url_path = f"{path}.{inline.relation}" if path else inline.relation
+                can_edit = parent_editable and inline.has_permission(request, "edit")
+                can_add = parent_editable and inline.has_permission(request, "create")
+                placeholder = f"__i{depth}__"
 
-                def row(index: str, row_id: str, row_values: dict, locked: bool, new: bool,
+                def row(index: str, row_id: str, row_values: dict, locked: bool, new: bool, child: Any = None,
                         delete: bool = False, current: dict | None = None) -> dict:
-                    prefix = f"inline-{inline.relation}-{index}-"
-                    return {"prefix": prefix, "id": row_id, "delete": delete,
-                            "widgets": widgets(inline, row_values, locked, new, prefix, inline.relation, row_id,
-                                               current)}
+                    row_prefix = inline.row_prefix(prefix, index)
+                    return {
+                        "prefix": row_prefix, "id": row_id, "delete": delete,
+                        "widgets": widgets(inline, row_values, locked, new, row_prefix, url_path, row_id, current),
+                        "nested": [
+                            block(nested, child, row_prefix, depth + 1, url_path, can_add if new else can_edit)
+                            for nested in inline.inlines if nested.has_permission(request, "view")
+                        ],
+                    }
 
-                existing = {inline.object_id(c): c for c in inline.children(session, request, obj)}
+                existing = {inline.object_id(c): c for c in inline.children(session, request, parent_obj)}
                 rows = []
                 if form is None:
                     for i, (row_id, child) in enumerate(existing.items()):
-                        rows.append(row(str(i), row_id, inline.form_values(child, request=request),
-                                        not can_edit, False))
+                        shown = inline.form_values(child, request=request)
+                        rows.append(row(str(i), row_id, shown, not can_edit, False, child))
                 else:
-                    for i in inline.row_indexes(form):
-                        prefix = f"inline-{inline.relation}-{i}-"
-                        child = existing.get(form[prefix + "_id"])
+                    for i in inline.row_indexes(form, prefix):
+                        row_prefix = inline.row_prefix(prefix, i)
+                        child = existing.get(form[row_prefix + "_id"])
                         new = child is None
                         stored = inline.form_values(child, request=request)
-                        filled = inline.refill(session, request, dict(stored), form, new, prefix)
-                        rows.append(row(i, "" if new else form[prefix + "_id"], filled,
-                                        not (can_add if new else can_edit), new, bool(form.get(prefix + "_delete")),
-                                        stored))
-                inlines.append({
+                        filled = inline.refill(session, request, dict(stored), form, new, row_prefix)
+                        rows.append(row(i, "" if new else form[row_prefix + "_id"], filled,
+                                        not (can_add if new else can_edit), new, child,
+                                        bool(form.get(row_prefix + "_delete")), stored))
+                indexes = [int(i) for i in inline.row_indexes(form or {}, prefix)]
+                return {
                     "name": inline.relation, "title": inline.name_plural, "rows": rows, "stacked": inline.stacked,
-                    "blank": row("__i__", "", inline.form_values(None), False, True),
-                    "can_add": can_add,
-                    "can_delete": editable and inline.has_permission(request, "delete"),
-                    "next": 1 + max((int(i) for i in inline.row_indexes(form or {})), default=len(rows)),
-                })
+                    # the blank row of a block that is itself blank is enough: no recursion without a template
+                    "blank": row(placeholder, "", inline.form_values(None), False, True),
+                    "placeholder": placeholder, "can_add": can_add,
+                    "can_delete": parent_editable and inline.has_permission(request, "delete"),
+                    "next": 1 + max(indexes, default=len(rows)),
+                }
+
+            inlines = [
+                block(inline, obj, "", 1, "", editable)
+                for inline in view.inlines if inline.has_permission(request, "view")
+            ]
             title = self.t("New {name}", name=view.name) if created else view.label(obj)
             return main, inlines, title
 
@@ -351,7 +363,11 @@ class Handlers:
                       for section, lines in parts])
             for title_, parts in view.tabs
         ]
-        every = [*main, *(w for i in inlines for w in i["blank"]["widgets"])]
+        blocks, every = list(inlines), list(main)
+        while blocks:
+            blank = blocks.pop()["blank"]
+            every += blank["widgets"]
+            blocks += blank["nested"]
         return self.render(
             request, view.form_template, 400 if errors else 200, view=view, widgets=main, tabs=tabs,
             inlines=inlines, errors=errors, title=title, object_id=object_id, editable=editable, created=created,
@@ -413,6 +429,8 @@ class Handlers:
         if meta is None:
             raise HTTPException(403, "Unknown or forbidden action")
 
+        if name == "edit_selected":
+            return await self._bulk_edit(request, view, form, ids)
         data: dict[str, Any] = {}
         errors: dict[str, str] = {}
         if meta["form"]:
@@ -429,6 +447,43 @@ class Handlers:
                     run=str(form.get("run", "")), errors=errors, values=form,
                 )
         return await self._run_action(request, view, name, ids, data, meta)
+
+    async def _bulk_edit(self, request: Request, view: ModelView, form: Any, ids: list) -> Response:
+        names = [n for n in view.bulk_edit_fields if n in view.form_fields]
+        chosen = [n for n in names if form.get("apply-" + n)]
+        errors: dict[str, str] = {}
+        if form.get("_confirmed"):
+            if not chosen:
+                errors[""] = self.t("Tick at least one field to change.")
+            else:
+                try:
+                    count = await view.db.run(
+                        lambda s: view.update_selected(s, request, [str(i) for i in ids], chosen, form)
+                    )
+                except ValidationError as exc:
+                    errors = exc.errors
+                except SQLAlchemyError as exc:
+                    errors = {"": self.database_error(exc)}
+                else:
+                    await self.delete_orphans(request)
+                    await view.after_commit(request, "update", [str(i) for i in ids])
+                    return self.redirect(request, f"/{view.slug}", self.t("Saved rows: {n}", n=count))
+
+        def load(session: Any) -> list:
+            values = view.form_values(None)
+            view.refill(session, request, values, form, False, "bulk-")
+            return [{
+                "field": view.fields[n], "name": "bulk-" + n, "value": values[n], "readonly": False,
+                "error": errors.get(n, ""), "was": "", "file_url": "", "show_if": None, "slug_from": "",
+                "options_url": f"{self.base(request)}/{view.slug}/options/{n}", "apply": n in chosen,
+                "options": [view.option(o) for o in session.scalars(
+                    view.related_view(view.fields[n].target).get_query(request).limit(200)).unique()
+                ] if view.fields[n].style == "checkboxes" else [],
+            } for n in names]
+
+        widgets_ = await view.db.run(load)
+        return self.render(request, "bulk_edit.html", 400 if errors else 200, view=view, ids=ids,
+                           widgets=widgets_, errors=errors)
 
     async def _run_action(self, request: Request, view: ModelView, name: str, ids: list, data: dict,
                           meta: dict | None = None) -> Response:
@@ -519,7 +574,8 @@ class Handlers:
         ]
         if len(q) >= 2:
             for view in list(self.views.values()):
-                if not (view.search_fields and view.show_in_menu and view.has_permission(request, "view")):
+                if not (view.search_in_palette and view.search_fields and view.show_in_menu
+                        and view.has_permission(request, "view")):
                     continue
 
                 def load(session: Any, view: ModelView = view) -> list:
@@ -532,12 +588,11 @@ class Handlers:
         return JSONResponse(results[:40])
 
     def _target(self, request: Request, view: ModelView) -> ModelView:
-        if relation := request.path_params.get("relation"):
-            inline = next((i for i in view.inlines
-                           if i.relation == relation and i.has_permission(request, "view")), None)
-            if inline is None:
+        for relation in filter(None, request.path_params.get("relation", "").split(".")):
+            view = next((i for i in view.inlines
+                         if i.relation == relation and i.has_permission(request, "view")), None)
+            if view is None:
                 raise HTTPException(404, "Not found")
-            return inline
         return view
 
     async def options_view(self, request: Request) -> Response:
