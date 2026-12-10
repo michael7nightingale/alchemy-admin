@@ -54,11 +54,15 @@ def get_query(self, request):
 ## Выход пользователя и отзыв сессий
 
 ```python
-admin = Admin(engine, secret_key=SECRET, authenticate=check,
-              load_user=find_active_user,                 # None: сессия закончилась
-              session_store=RedisSessionStore(redis))     # или MemorySessionStore()
+admin = Admin(
+    engine,
+    secret_key=SECRET,
+    authenticate=check,
+    load_user=find_active_user,  # None: сессия закончилась
+    session_store=RedisSessionStore(redis),
+)  # или MemorySessionStore()
 
-await admin.revoke("user@example.com")                    # выйти на всех устройствах
+await admin.revoke("user@example.com")  # выйти на всех устройствах
 ```
 
 `load_user` проверяется на каждом запросе. `revoke` требует `session_store`.

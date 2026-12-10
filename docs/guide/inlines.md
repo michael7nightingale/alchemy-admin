@@ -27,9 +27,10 @@ class ProductView(ModelView[Product]):
 class NoteInline(Inline[Note]):
     relation = Line.notes
 
+
 class LineInline(Inline[Line]):
     relation = Order.lines
-    inlines = [NoteInline]       # строки внутри строк
+    inlines = [NoteInline]  # строки внутри строк
 ```
 
 Inline с вложенными всегда выводится блоками (`stacked`). Файлы поддерживаются только на первом

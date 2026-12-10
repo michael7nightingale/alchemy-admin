@@ -82,10 +82,10 @@ bulk_edit_fields = [Product.status, Product.category]
 `options`, используются только они.
 
 ```python
-show_total = False            # не считать COUNT(*), только «назад» и «вперёд»
-count_on_dashboard = False    # без счётчика на дашборде
-search_in_palette = False     # не искать по этой модели из Ctrl+K
-search_fields = [Product.sku] # искать только по нужным колонкам
+show_total = False  # не считать COUNT(*), только «назад» и «вперёд»
+count_on_dashboard = False  # без счётчика на дашборде
+search_in_palette = False  # не искать по этой модели из Ctrl+K
+search_fields = [Product.sku]  # искать только по нужным колонкам
 ```
 
 Поиск по умолчанию это `ILIKE '%...%'`. Для PostgreSQL добавьте триграммный индекс (`pg_trgm`)
