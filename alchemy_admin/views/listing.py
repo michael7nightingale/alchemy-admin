@@ -54,13 +54,23 @@ class ListMixin(ViewOptions):
     def eager(self, stmt: Select) -> Select:
         """Load relations shown in the list in one query each, unless ``get_query`` chose loaders."""
         if stmt._with_options:
-            return stmt
+            return self.load_forbidden(stmt)
         subtitles = [c.subtitle for c in self.columns.values() if c.subtitle]
         names = {n.partition(".")[0] for n in [*self.list_display, *self.list_details, *subtitles]}
         relations = [
             selectinload(getattr(self.model, r.key))
             for r in self.mapper.relationships
             if r.key in names and r.lazy in ("select", True)
+        ]
+        return self.load_forbidden(stmt.options(*relations) if relations else stmt)
+
+    def load_forbidden(self, stmt: Select) -> Select:
+        """Relations declared ``lazy="raise"`` that the admin shows have to be loaded up front."""
+        shown = {n.partition(".")[0] for n in [*self.list_display, *self.list_details, *(self.form_fields or ())]}
+        relations = [
+            selectinload(getattr(self.model, r.key))
+            for r in self.mapper.relationships
+            if r.key in shown and r.lazy in ("raise", "raise_on_sql")
         ]
         return stmt.options(*relations) if relations else stmt
 

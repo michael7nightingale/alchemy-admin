@@ -212,7 +212,12 @@ class Admin(Handlers):
         for item in views:
             view = item() if isinstance(item, type) else item
             if view.slug in self.views or view.slug in RESERVED:
-                raise ValueError(f"duplicate or reserved slug: {view.slug}")
+                if type(view).slug:  # chosen by the developer, so do not silently change it
+                    raise ValueError(f"duplicate or reserved slug: {view.slug}")
+                number = 2
+                while f"{view.slug}-{number}" in self.views:
+                    number += 1
+                view.slug = f"{view.slug}-{number}"
             view.admin = self
             pending = list(view.inlines)
             while pending:

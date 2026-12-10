@@ -32,6 +32,7 @@ ADMIN_TEST_POSTGRES=postgresql+asyncpg://user:pass@localhost/test .venv/bin/pyth
 | `test_features.py` | действия, фильтры, импорт, история, поиск |
 | `test_config.py` | типизированная настройка |
 | `test_scale.py` | вложенные inline, массовое редактирование, запросы |
+| `test_schemas.py` | `auto_register` на неудобных схемах и обход всех страниц |
 | `test_hardening.py` | лимиты, сессии, конфликты, скрытые связи, файлы |
 | `test_security.py` | доступ к строкам, права, CSRF, XSS |
 | `test_flexibility.py` | составные ключи, UUID, SQLModel, вторая база, SSO, S3 |

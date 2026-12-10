@@ -81,7 +81,7 @@ class FormMixin:
             else:
                 if obj is None:
                     attr = self.mapper.column_attrs.get(name)
-                    default = attr.columns[0].default if attr is not None else None
+                    default = getattr(attr.columns[0], "default", None) if attr is not None else None
                     if field.default is not None:
                         value = field.default() if callable(field.default) else field.default
                     elif default is not None and default.is_scalar:

@@ -60,6 +60,9 @@ admin.register(ProductView)  # настроенные вручную
 admin.auto_register(Base, exclude=(Secret,), category="Данные")  # остальные
 ```
 
+`auto_register` понимает наследование таблиц, связи на себя, составные ключи, `column_property`
+и `lazy="raise"`. Если адрес модели занят (например, `Page`), он получает суффикс: `pages-2`.
+
 ## Подписи записей
 
 Для связей и заголовков берётся `__admin_label__()`, затем `__str__`, затем поле

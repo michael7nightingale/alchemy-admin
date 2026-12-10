@@ -72,12 +72,18 @@ class ModelView(ConfigMixin, ListMixin, FormMixin, Generic[ModelT]):
         self._normalize()
         self._customize_fields()
 
-        table = mapper.local_table
-        autoincrement = getattr(table, "autoincrement_column", None)
+        if mapper.polymorphic_on is not None and mapper.polymorphic_on in mapper.columns.values():
+            # SQLAlchemy sets the discriminator of inherited models itself.
+            kind = self.fields[mapper.get_property_by_column(mapper.polymorphic_on).key]
+            kind.readonly, kind.required = True, False
+
         self.auto_pk = {
             n
             for n, c in zip(self.pk_names, self.pk_columns, strict=False)
-            if c is autoincrement or c.default is not None or c.server_default is not None
+            # with joined inheritance the key lives in the parent table, so ask the column's own table
+            if c is getattr(c.table, "autoincrement_column", None)
+            or c.default is not None
+            or c.server_default is not None
         }
         visible = [
             n
@@ -230,7 +236,8 @@ class ModelView(ConfigMixin, ListMixin, FormMixin, Generic[ModelT]):
                 where.append(getattr(self.model, name) == parsed)
         except (ValueError, TypeError):
             return None
-        return session.scalars(self.get_query(request).where(*where)).unique().first()
+        stmt = self.load_forbidden(self.get_query(request).where(*where))
+        return session.scalars(stmt).unique().first()
 
     # ---- list -------------------------------------------------------------
 

@@ -31,7 +31,7 @@ def _export_value(view: ModelView, obj: Any, name: str, request: Any) -> str:
 
 
 def export(view: ModelView, session: Session, request: Any, params: Any, fmt: str) -> str:
-    stmt = view.sorted_query(view.filtered_query(request, params), params.get("sort", ""))
+    stmt = view.eager(view.sorted_query(view.filtered_query(request, params), params.get("sort", "")))
     names = view.list_display
     if view.can_import:  # include the key so the file can be re-imported as updates
         names = [n for n in view.pk_names if n not in names] + list(names)

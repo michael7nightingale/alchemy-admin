@@ -6,7 +6,7 @@ import re
 import pytest
 from fastapi import FastAPI
 from litestar import Litestar
-from sqlalchemy import create_engine, select
+from sqlalchemy import MetaData, create_engine, select
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.orm import Session
 from starlette.testclient import TestClient
@@ -43,7 +43,9 @@ def env(request, tmp_path):
         for async_driver, sync_driver in SYNC_DRIVERS.items():
             sync_url = sync_url.replace(async_driver, sync_driver)
         sync = create_engine(sync_url)
-        Base.metadata.drop_all(sync)
+        leftovers = MetaData()  # other test modules share the server database
+        leftovers.reflect(sync)
+        leftovers.drop_all(sync)
     else:
         sync = create_engine(f"sqlite:///{path}")
     Base.metadata.create_all(sync)

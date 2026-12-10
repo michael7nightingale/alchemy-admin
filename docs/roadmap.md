@@ -6,7 +6,7 @@
 
 | Задача | Комментарий |
 |---|---|
-| Создать репозиторий на GitHub и отправить код | первый запуск CI: Python 3.10, 3.11 и MySQL локально не проверялись |
+| Создать репозиторий на GitHub и отправить код | после этого заработают CI, issues и pull requests |
 | Выбрать имя пакета | проверьте, свободно ли `alchemy-admin` в PyPI |
 | Указать себя в `LICENSE` и `authors` | сейчас «alchemy-admin contributors» |
 | Настроить trusted publishing и приватные отчёты об уязвимостях | для `release.yml` и `SECURITY.md` |

@@ -8,6 +8,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from sqlalchemy import Column, Computed
 from sqlalchemy import types as sat
 from sqlalchemy.orm import RelationshipDirection, RelationshipProperty
 
@@ -104,7 +105,11 @@ def column_kind(column_type: Any) -> str:
 def column_field(name: str, column: Any) -> Field:
     widget = widget_for(column.type)
     kind = "custom" if widget else column_kind(column.type)
-    has_default = column.default is not None or column.server_default is not None
+    # ``column_property`` expressions are not table columns: they have no default and cannot be written.
+    default = getattr(column, "default", None)
+    server_default = getattr(column, "server_default", None)
+    generated = not isinstance(column, Column) or isinstance(server_default, Computed)
+    has_default = default is not None or server_default is not None
     f = Field(
         name=name,
         label=humanize(name),
@@ -118,6 +123,8 @@ def column_field(name: str, column: Any) -> Field:
         max_length=getattr(column.type, "length", None) if kind == "string" else None,
     )
     f.required = not f.nullable and not has_default and kind != "boolean"
+    if generated:
+        f.readonly, f.required = True, False
     if kind == "enum":
         enum_cls = column.type.enum_class
         if enum_cls:
