@@ -32,6 +32,15 @@ app = Litestar([admin.litestar_handler("/admin")])  # Litestar
 - Настройка атрибутами моделей с подсказками IDE; опечатки падают при запуске.
 - Авторизация обязательна, CSRF, права по ролям, ограничение строк, CSP.
 
+## Установка
+
+```bash
+uv add /путь/к/alchemy-admin
+```
+
+Python 3.10+, SQLAlchemy 2.0.25+. Дополнения: `[fastapi]`, `[litestar]`, `[redis]`, `[s3]`.
+Статус: 0.1, ещё не опубликован в PyPI.
+
 ## Демо
 
 ```bash
@@ -65,7 +74,11 @@ ADMIN_LANG=ru .venv/bin/uvicorn examples.fastapi_app:app --reload
 
 Подробности в [docs/development.md](docs/development.md).
 
+## Участие
+
+[CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md)
+
 ## Лицензии
 
-CSS, шрифты, иконки и вёрстка из django-unfold (MIT, `alchemy_admin/static/unfold/LICENSE.md`),
-Chart.js и Trix (MIT, `alchemy_admin/static/vendor/NOTICE.md`).
+Код под [MIT](LICENSE). Вёрстка и CSS из django-unfold, шрифт Inter, иконки Material Symbols,
+Chart.js и Trix идут под своими лицензиями: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

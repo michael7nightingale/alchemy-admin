@@ -2,11 +2,17 @@
 
 ## Установка
 
-Пакет пока не опубликован, ставится из папки с исходниками:
+Пакет ещё не опубликован в PyPI. Поставьте его из исходников или собранного wheel:
 
 ```bash
 uv add /путь/к/alchemy-admin
 ```
+
+```bash
+uv build && pip install dist/alchemy_admin-0.1.0-py3-none-any.whl
+```
+
+Дополнения: `alchemy-admin[fastapi]`, `[litestar]`, `[redis]`, `[s3]`.
 
 Нужен Python 3.10+. Драйвер базы (`asyncpg`, `aiosqlite`, `psycopg`) ставится отдельно.
 

@@ -63,12 +63,35 @@ ordering_field = Product.position  # строки перетаскиваются
 
 Перетаскивание работает, когда не включены поиск, фильтры, вкладки и сортировка по колонке.
 
-## Связи и скорость
-
-По умолчанию связи в списке догружаются отдельными запросами по мере надобности. Для больших
-списков загрузите их заранее:
+## Массовое редактирование
 
 ```python
-def get_query(self, request):
-    return select(Product).options(selectinload(Product.category), selectinload(Product.tags))
+bulk_edit_fields = [Product.status, Product.category]
+```
+
+В действиях появляется «Изменить выбранные»: отмеченные поля получают одно значение у всех записей.
+
+## Колонки и сохранённые фильтры
+
+Пользователь может скрывать колонки и сохранять текущие поиск и фильтры под именем.
+Это хранится в его браузере.
+
+## Скорость на больших таблицах
+
+Связи из `list_display` загружаются одним запросом на связь. Если в `get_query` заданы свои
+`options`, используются только они.
+
+```python
+show_total = False            # не считать COUNT(*), только «назад» и «вперёд»
+count_on_dashboard = False    # без счётчика на дашборде
+search_in_palette = False     # не искать по этой модели из Ctrl+K
+search_fields = [Product.sku] # искать только по нужным колонкам
+```
+
+Поиск по умолчанию это `ILIKE '%...%'`. Для PostgreSQL добавьте триграммный индекс (`pg_trgm`)
+или переопределите `search_query`:
+
+```python
+def search_query(self, stmt, q, request=None):
+    return stmt.where(Product.search_vector.match(q)) if q else stmt
 ```

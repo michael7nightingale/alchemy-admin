@@ -2,18 +2,8 @@
 
 Админка для SQLAlchemy 2.x (sync/async) на FastAPI и Litestar, интерфейс django-unfold. См. README.md.
 
-Документация в `docs/` (сборка `.venv/bin/zensical build --clean`), план задач в `docs/roadmap.md`.
-При изменении поведения обновляй страницу руководства.
-
-## Устройство (`alchemy_admin/`)
-
-- `app.py` объект `Admin`: настройки, роуты, меню, рендер. `handlers.py` обработчики запросов.
-- `config.py` типизированные настройки (`ListColumn`, `FormField`, `Section`, `Tab`, валидаторы).
-- `views.py` `ModelView`, `Inline`, запросы списка. `forms.py` разбор и сохранение форм.
-- `fields.py` типы колонок и `Widget`. `filters.py`, `actions.py`, `auth.py`, `audit.py`,
-  `storage.py`, `importexport.py`, `sanitize.py`, `i18n.py`.
-- `db.py` один путь для sync и async: функции с `Session`, для async через `run_sync`.
-- `theme.py` классы и цвета Unfold. `templates/`, `static/`.
+Устройство, проверки и тесты: docs/development.md. Правила участия: CONTRIBUTING.md.
+При изменении поведения обновляй docs/ и CHANGELOG.md. План задач: docs/roadmap.md.
 
 ## Правила
 

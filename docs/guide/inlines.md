@@ -21,5 +21,18 @@ class ProductView(ModelView[Product]):
 - `ordering_field` задаёт порядок строк.
 - Чтобы удаление родителя удаляло строки, объявите `cascade="all, delete-orphan"` в модели.
 
-Вложенные inline и редактирование association object внутри many-to-many не поддерживаются:
-для связующей модели используйте обычный inline.
+## Вложенные inline
+
+```python
+class NoteInline(Inline[Note]):
+    relation = Line.notes
+
+class LineInline(Inline[Line]):
+    relation = Order.lines
+    inlines = [NoteInline]       # строки внутри строк
+```
+
+Inline с вложенными всегда выводится блоками (`stacked`). Файлы поддерживаются только на первом
+уровне. Дочерней модели не обязательна обратная связь: ключ родителя заполняется сам.
+
+Association object внутри many-to-many редактируется обычным inline по связующей модели.

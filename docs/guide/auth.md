@@ -47,5 +47,26 @@ def get_query(self, request):
     return select(Order).where(Order.shop_id == request.state.admin_user.shop_id)
 ```
 
-Этот запрос применяется к списку, формам, действиям, поиску, экспорту, истории и выбору связей
-этой модели. Подписи уже связанных записей в чужих списках показываются без этой проверки.
+Этот запрос применяется к списку, формам, действиям, поиску, экспорту, истории, выбору связей
+и к тому, как эта модель видна из других: недоступная связанная запись не показывается и не
+теряется при сохранении.
+
+## Выход пользователя и отзыв сессий
+
+```python
+admin = Admin(engine, secret_key=SECRET, authenticate=check,
+              load_user=find_active_user,                 # None: сессия закончилась
+              session_store=RedisSessionStore(redis))     # или MemorySessionStore()
+
+await admin.revoke("user@example.com")                    # выйти на всех устройствах
+```
+
+`load_user` проверяется на каждом запросе. `revoke` требует `session_store`.
+
+## Лимит попыток входа
+
+Считается по паре «адрес и логин», отдельно действует лимит на адрес (в 10 раз выше).
+При нескольких воркерах передайте `rate_limiter=RedisRateLimiter(redis)`.
+
+За обратным прокси включите proxy headers (`uvicorn --proxy-headers --forwarded-allow-ips=...`),
+иначе все пользователи будут с адреса прокси.
