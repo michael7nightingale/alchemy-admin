@@ -2,13 +2,11 @@
 
 ## Установка
 
-Из GitHub:
-
 ```bash
-uv add git+https://github.com/michael7nightingale/alchemy-admin
+uv add alchemy-admin
 ```
 
-После первого релиза в PyPI: `uv add alchemy-admin`.
+Свежая версия из `main`: `uv add git+https://github.com/michael7nightingale/alchemy-admin`.
 
 Дополнения: `alchemy-admin[fastapi]`, `[litestar]`, `[redis]`, `[s3]`.
 

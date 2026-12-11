@@ -1,6 +1,7 @@
 # alchemy-admin
 
 [![CI](https://github.com/michael7nightingale/alchemy-admin/actions/workflows/ci.yml/badge.svg)](https://github.com/michael7nightingale/alchemy-admin/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/alchemy-admin)](https://pypi.org/project/alchemy-admin/)
 [Документация](https://michael7nightingale.github.io/alchemy-admin/)
 
 Админка для **SQLAlchemy 2** (sync и async) на **FastAPI**, **Litestar** и **Starlette**
@@ -38,10 +39,10 @@ app = Litestar([admin.litestar_handler("/admin")])  # Litestar
 ## Установка
 
 ```bash
-uv add git+https://github.com/michael7nightingale/alchemy-admin
+uv add alchemy-admin
 ```
 
-После первого релиза в PyPI: `uv add alchemy-admin`.
+Свежая версия из `main`: `uv add git+https://github.com/michael7nightingale/alchemy-admin`.
 
 Python 3.10+, SQLAlchemy 2.0.25+. Дополнения: `[fastapi]`, `[litestar]`, `[redis]`, `[s3]`.
 Статус: 0.1.
