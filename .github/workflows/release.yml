@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - name: Tag must match the package version
         run: |
           version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' alchemy_admin/__init__.py)
@@ -34,7 +34,7 @@ jobs:
     permissions:
       id-token: write  # trusted publishing: no token is stored anywhere
     steps:
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
       - uses: actions/download-artifact@v8
         with: {name: dist, path: dist/}
       - run: uv publish --trusted-publishing always

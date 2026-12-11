@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with: {python-version: "3.13"}
       - run: uv sync --locked
       - run: uv run ruff check .
@@ -31,7 +31,7 @@ jobs:
         sqlalchemy: ["2.0.*", "2.1.*"]
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with: {python-version: "${{ matrix.python }}"}
       - run: uv sync --locked
       - run: uv pip install "sqlalchemy[asyncio]==${{ matrix.sqlalchemy }}"
@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with: {python-version: "3.12"}
       - run: uv sync --locked
       - run: uv pip install "sqlalchemy[asyncio]==2.0.25" "starlette==0.46.*" "python-multipart==0.0.18" "fastapi==0.115.12"
@@ -69,7 +69,7 @@ jobs:
       ADMIN_TEST_REDIS: redis://localhost:6379/0
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with: {python-version: "3.13"}
       - run: uv sync --locked
       - run: uv run playwright install --with-deps chromium
@@ -79,7 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
         with: {python-version: "3.13"}
       - run: uv build
       - run: uv venv /tmp/clean
