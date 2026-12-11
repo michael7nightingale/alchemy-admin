@@ -1,4 +1,6 @@
 site_name: alchemy-admin
+site_url: https://michael7nightingale.github.io/alchemy-admin/
+repo_url: https://github.com/michael7nightingale/alchemy-admin
 site_description: Админка для SQLAlchemy 2 на FastAPI и Litestar
 docs_dir: docs
 site_dir: site

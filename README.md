@@ -1,5 +1,8 @@
 # alchemy-admin
 
+[![CI](https://github.com/michael7nightingale/alchemy-admin/actions/workflows/ci.yml/badge.svg)](https://github.com/michael7nightingale/alchemy-admin/actions/workflows/ci.yml)
+[Документация](https://michael7nightingale.github.io/alchemy-admin/)
+
 Админка для **SQLAlchemy 2** (sync и async) на **FastAPI**, **Litestar** и **Starlette**
 с интерфейсом [django-unfold](https://github.com/unfoldadmin/django-unfold). Без сборки фронтенда и без CDN.
 
@@ -35,11 +38,13 @@ app = Litestar([admin.litestar_handler("/admin")])  # Litestar
 ## Установка
 
 ```bash
-uv add /путь/к/alchemy-admin
+uv add git+https://github.com/michael7nightingale/alchemy-admin
 ```
 
+После первого релиза в PyPI: `uv add alchemy-admin`.
+
 Python 3.10+, SQLAlchemy 2.0.25+. Дополнения: `[fastapi]`, `[litestar]`, `[redis]`, `[s3]`.
-Статус: 0.1, ещё не опубликован в PyPI.
+Статус: 0.1.
 
 ## Демо
 

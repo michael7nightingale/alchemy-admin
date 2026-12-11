@@ -2,15 +2,13 @@
 
 ## Установка
 
-Пакет ещё не опубликован в PyPI. Поставьте его из исходников или собранного wheel:
+Из GitHub:
 
 ```bash
-uv add /путь/к/alchemy-admin
+uv add git+https://github.com/michael7nightingale/alchemy-admin
 ```
 
-```bash
-uv build && pip install dist/alchemy_admin-0.1.0-py3-none-any.whl
-```
+После первого релиза в PyPI: `uv add alchemy-admin`.
 
 Дополнения: `alchemy-admin[fastapi]`, `[litestar]`, `[redis]`, `[s3]`.
 
