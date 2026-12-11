@@ -81,7 +81,7 @@ uv venv && uv pip install -e ".[dev]"
 ```
 
 ```bash
-ADMIN_LANG=ru .venv/bin/uvicorn examples.fastapi_app:app --reload
+ADMIN_LANG=ru uv run uvicorn examples.fastapi_app:app --reload
 ```
 
 Откройте `http://localhost:8000/admin/`. Без переменной `ADMIN_PASSWORD` демо работает без логина.

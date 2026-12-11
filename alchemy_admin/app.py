@@ -151,7 +151,8 @@ class Admin(Handlers):
         # "alchemy_admin/x.html" always means the built-in file, so overrides can extend it.
         loaders.append(PrefixLoader({"alchemy_admin": PackageLoader("alchemy_admin")}))
         self.env = Environment(loader=ChoiceLoader(loaders), autoescape=select_autoescape(default=True))
-        self.env.globals.update(
+        template_globals: dict[str, Any] = self.env.globals
+        template_globals.update(
             t=self.t,
             icons=ICON_ALIASES,
             cls=CLASSES,
@@ -199,7 +200,7 @@ class Admin(Handlers):
                 ),
                 Middleware(BodyLimit, max_size=max_request_size),
             ],
-            exception_handlers={HTTPException: self.on_http_error},  # type: ignore[dict-item]
+            exception_handlers={HTTPException: self.on_http_error},  # ty: ignore[invalid-argument-type]
         )
 
     def t(self, text: str, **values: Any) -> str:
@@ -219,7 +220,7 @@ class Admin(Handlers):
                     number += 1
                 view.slug = f"{view.slug}-{number}"
             view.admin = self
-            pending = list(view.inlines)
+            pending: list[Any] = list(view.inlines)
             while pending:
                 inline = pending.pop()
                 inline.admin = self
@@ -284,7 +285,7 @@ class Admin(Handlers):
             root = inner.get("root_path", "") + path
             inner["root_path"] = root
             inner["path"] = root + (inner["path"].rstrip("/") or "/")
-            await self.app(inner, receive, send)  # type: ignore[arg-type]
+            await self.app(inner, receive, send)  # ty: ignore[invalid-argument-type]
 
         return admin_app
 
@@ -421,7 +422,8 @@ class Admin(Handlers):
         user = await self.auth.current_user(request)
         if user is not None and self._uses_sessions():
             session_id = request.session.get("sid", "")
-            if await self.session_store.get(session_id) != request.session.get("user"):  # type: ignore[union-attr]
+            assert self.session_store is not None
+            if await self.session_store.get(session_id) != request.session.get("user"):
                 user = None
         if user is None:
             raise HTTPException(401)

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -12,13 +13,14 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with: {python-version: "3.12"}
-      - run: uv venv && uv pip install -e ".[dev,docs]"
-      - run: .venv/bin/ruff check . && .venv/bin/ruff format --check .
-      - run: .venv/bin/mypy
-      - run: .venv/bin/zensical build --clean
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with: {python-version: "3.13"}
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run ty check
+      - run: uv run zensical build --clean
 
   test:
     runs-on: ubuntu-latest
@@ -26,22 +28,24 @@ jobs:
       fail-fast: false
       matrix:
         python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
-        sqlalchemy: ["sqlalchemy>=2.0.25,<2.1", "sqlalchemy>=2.1"]
+        sqlalchemy: ["2.0.*", "2.1.*"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
         with: {python-version: "${{ matrix.python }}"}
-      - run: uv venv && uv pip install -e ".[dev]" "${{ matrix.sqlalchemy }}"
-      - run: .venv/bin/python -m pytest
+      - run: uv sync --locked
+      - run: uv pip install "sqlalchemy[asyncio]==${{ matrix.sqlalchemy }}"
+      - run: uv run --no-sync pytest
 
   lowest-versions:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
         with: {python-version: "3.12"}
-      - run: uv venv && uv pip install -e ".[dev]" "sqlalchemy[asyncio]==2.0.25" "starlette==0.46.*" "python-multipart==0.0.18" "fastapi==0.115.12"
-      - run: .venv/bin/python -m pytest
+      - run: uv sync --locked
+      - run: uv pip install "sqlalchemy[asyncio]==2.0.25" "starlette==0.46.*" "python-multipart==0.0.18" "fastapi==0.115.12"
+      - run: uv run --no-sync pytest
 
   servers:
     runs-on: ubuntu-latest
@@ -64,19 +68,20 @@ jobs:
       ADMIN_TEST_MYSQL: mysql+aiomysql://root:test@127.0.0.1:3306/test
       ADMIN_TEST_REDIS: redis://localhost:6379/0
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with: {python-version: "3.12"}
-      - run: uv venv && uv pip install -e ".[dev]"
-      - run: .venv/bin/playwright install --with-deps chromium
-      - run: .venv/bin/python -m pytest --cov=alchemy_admin --cov-fail-under=85
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with: {python-version: "3.13"}
+      - run: uv sync --locked
+      - run: uv run playwright install --with-deps chromium
+      - run: uv run pytest --cov=alchemy_admin --cov-report=term --cov-fail-under=85
 
   package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
-        with: {python-version: "3.12"}
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with: {python-version: "3.13"}
       - run: uv build
-      - run: uv venv /tmp/clean && VIRTUAL_ENV=/tmp/clean uv pip install dist/*.whl httpx
-      - run: /tmp/clean/bin/python scripts/smoke.py
+      - run: uv venv /tmp/clean
+      - run: VIRTUAL_ENV=/tmp/clean uv pip install dist/*.whl httpx
+      - run: cd /tmp && /tmp/clean/bin/python -I "$GITHUB_WORKSPACE/scripts/smoke.py"

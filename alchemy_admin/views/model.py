@@ -1,8 +1,5 @@
 """ModelView: configuration, permissions, hooks and actions."""
 
-# View attributes are normalized to plain names at startup, which mypy cannot follow.
-# mypy: disable-error-code="arg-type,assignment,call-arg,index,misc,operator,type-var,union-attr,var-annotated"
-
 import json
 import re
 from typing import Any, Generic, get_args, get_origin

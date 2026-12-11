@@ -27,7 +27,7 @@ class Database:
             self.is_async = issubclass(bind.class_, AsyncSession)
         else:
             raise TypeError("bind must be an Engine, AsyncEngine or a session factory")
-        self.factory = bind
+        self.factory: Any = bind
 
     async def run(self, fn: Callable[[Session], Any]) -> Any:
         """Run ``fn(session)`` in a transaction: commit on success, rollback on error."""

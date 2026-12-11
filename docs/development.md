@@ -1,27 +1,27 @@
 # Разработка
 
 ```bash
-uv venv && uv pip install -e ".[dev,docs]"
+uv sync
 ```
 
 ## Проверки
 
 ```bash
-.venv/bin/ruff check . && .venv/bin/ruff format --check .
+uv run ruff check . && uv run ruff format --check .
 ```
 
 ```bash
-.venv/bin/mypy
+uv run ty check
 ```
 
 ```bash
-.venv/bin/python -m pytest --cov=alchemy_admin --cov-report=term-missing
+uv run pytest --cov=alchemy_admin --cov-report=term-missing
 ```
 
 Серверы включаются переменными, их данные стираются:
 
 ```bash
-ADMIN_TEST_POSTGRES=postgresql+asyncpg://user:pass@localhost/test .venv/bin/python -m pytest
+ADMIN_TEST_POSTGRES=postgresql+asyncpg://user:pass@localhost/test uv run pytest
 ```
 
 Так же работают `ADMIN_TEST_MYSQL=mysql+aiomysql://...` и `ADMIN_TEST_REDIS=redis://...`.
@@ -42,11 +42,11 @@ ADMIN_TEST_POSTGRES=postgresql+asyncpg://user:pass@localhost/test .venv/bin/pyth
 ## Документация
 
 ```bash
-.venv/bin/zensical serve
+uv run zensical serve
 ```
 
 ```bash
-.venv/bin/zensical build --clean
+uv run zensical build --clean
 ```
 
 ## Устройство `alchemy_admin/`
@@ -68,5 +68,9 @@ ADMIN_TEST_POSTGRES=postgresql+asyncpg://user:pass@localhost/test .venv/bin/pyth
 ## Релиз
 
 1. Обновите `__version__` и `CHANGELOG.md`.
-2. Создайте тег `vX.Y.Z` и отправьте его: workflow `release` соберёт и опубликует пакет
-   (нужен trusted publishing в PyPI для окружения `pypi`).
+2. Создайте тег `vX.Y.Z` и отправьте его. Workflow `release` прогонит CI, соберёт пакет,
+   опубликует его в PyPI и создаст релиз на GitHub.
+
+Для публикации в PyPI один раз настраивается trusted publishing (токены не нужны):
+проект `alchemy-admin`, владелец `michael7nightingale`, репозиторий `alchemy-admin`,
+workflow `release.yml`, окружение `pypi`.

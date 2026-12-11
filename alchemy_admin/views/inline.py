@@ -1,8 +1,5 @@
 """Inline: editable one-to-many rows inside the parent form."""
 
-# View attributes are normalized to plain names at startup, which mypy cannot follow.
-# mypy: disable-error-code="arg-type,assignment,call-arg,index,misc,operator,type-var,union-attr"
-
 import re
 from typing import Any
 

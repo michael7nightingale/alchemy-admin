@@ -40,7 +40,7 @@ def action(
 
     def wrap(fn: F) -> F:
         locations = (location,) if isinstance(location, str) else tuple(location)
-        fn._action = {  # type: ignore[attr-defined]
+        fn._action = {  # ty: ignore[missing-attribute]
             "label": label,
             "confirm": confirm,
             "danger": danger,
@@ -59,7 +59,7 @@ def display(label: str = "", *, boolean: bool = False, badge: dict[Any, str] | N
 
     def wrap(fn: F) -> F:
         meta = {"label": label, "boolean": boolean, "badge": badge}
-        fn._display = meta  # type: ignore[attr-defined]
+        fn._display = meta  # ty: ignore[missing-attribute]
         return fn
 
     return wrap

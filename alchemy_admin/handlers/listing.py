@@ -1,8 +1,5 @@
 """The list page, inline editing of cells and row ordering."""
 
-# View attributes are normalized to plain names at startup, which mypy cannot follow.
-# mypy: disable-error-code="arg-type,call-arg,index,misc,operator,return-value,union-attr"
-
 import logging
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlencode

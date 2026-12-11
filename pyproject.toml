@@ -8,7 +8,7 @@ license-files = [
     "LICENSE", "THIRD_PARTY_NOTICES.md", "alchemy_admin/static/unfold/LICENSE.md",
     "alchemy_admin/static/unfold/fonts/*/LICENSE.txt", "alchemy_admin/static/vendor/NOTICE.md",
 ]
-authors = [{name = "alchemy-admin contributors"}]
+authors = [{name = "Michael Nightingale"}]
 keywords = ["admin", "sqlalchemy", "fastapi", "litestar", "starlette", "asgi"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -31,8 +31,38 @@ fastapi = ["fastapi"]
 litestar = ["litestar>=2"]
 redis = ["redis>=5"]
 s3 = ["boto3"]
+
+[dependency-groups]
+dev = [
+    "fastapi",
+    "litestar",
+    "aiosqlite",
+    "greenlet",
+    "uvicorn",
+    "httpx",
+    "pytest",
+    "sqlmodel",
+    "asyncpg",
+    "psycopg[binary]",
+    "aiomysql",
+    "pymysql",
+    "cryptography",
+    "playwright",
+    "redis",
+    "ruff",
+    "pre-commit",
+    "pytest-cov",
+    "ty",
+]
 docs = ["zensical", "mkdocstrings[python]"]
-dev = ["fastapi", "litestar", "aiosqlite", "greenlet", "uvicorn", "httpx", "pytest", "sqlmodel", "asyncpg", "psycopg[binary]", "aiomysql", "pymysql", "cryptography", "playwright", "redis", "ruff", "pre-commit", "mypy", "pytest-cov"]
+
+[tool.uv]
+default-groups = ["dev", "docs"]
+
+[project.urls]
+Repository = "https://github.com/michael7nightingale/alchemy-admin"
+Issues = "https://github.com/michael7nightingale/alchemy-admin/issues"
+Changelog = "https://github.com/michael7nightingale/alchemy-admin/blob/main/CHANGELOG.md"
 
 [tool.hatch.version]
 path = "alchemy_admin/__init__.py"
@@ -69,7 +99,21 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501", "E731", "RUF012"]
 
-[tool.mypy]
-files = ["alchemy_admin", "examples/shared.py"]
-python_version = "3.10"
-check_untyped_defs = true
+[tool.ty.src]
+include = ["alchemy_admin", "examples/shared.py"]
+
+# View options accept mapped attributes as well as names; at startup they are normalized to names in
+# place. A type checker cannot follow that, so these rules are off in the modules that read them.
+[[tool.ty.overrides]]
+include = ["alchemy_admin/views/**", "alchemy_admin/handlers/**", "alchemy_admin/importexport.py"]
+
+[tool.ty.overrides.rules]
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
+invalid-explicit-return = "ignore"
+missing-argument = "ignore"
+no-matching-overload = "ignore"
+not-iterable = "ignore"
+missing-attribute = "ignore"
+unsupported-operator = "ignore"
+missing-union-attribute = "ignore"

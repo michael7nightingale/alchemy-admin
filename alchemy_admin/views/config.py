@@ -1,8 +1,5 @@
 """Turning the declared attributes into fields, layout and filters."""
 
-# View attributes are normalized to plain names at startup, which mypy cannot follow.
-# mypy: disable-error-code="arg-type,assignment,call-arg,index,misc,operator,type-var,union-attr,var-annotated"
-
 from collections.abc import Sequence
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any

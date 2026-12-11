@@ -44,11 +44,11 @@ Python 3.10+, SQLAlchemy 2.0.25+. Дополнения: `[fastapi]`, `[litestar]
 ## Демо
 
 ```bash
-uv venv && uv pip install -e ".[dev,docs]"
+uv sync
 ```
 
 ```bash
-ADMIN_LANG=ru .venv/bin/uvicorn examples.fastapi_app:app --reload
+ADMIN_LANG=ru uv run uvicorn examples.fastapi_app:app --reload
 ```
 
 `http://localhost:8000/admin/`. Все настройки показаны в [examples/shared.py](examples/shared.py).
@@ -56,7 +56,7 @@ ADMIN_LANG=ru .venv/bin/uvicorn examples.fastapi_app:app --reload
 ## Документация
 
 ```bash
-.venv/bin/zensical serve
+uv run zensical serve
 ```
 
 Исходники в [docs/](docs/index.md): [быстрый старт](docs/quickstart.md),
@@ -65,11 +65,11 @@ ADMIN_LANG=ru .venv/bin/uvicorn examples.fastapi_app:app --reload
 ## Проверки
 
 ```bash
-.venv/bin/python -m pytest
+uv run pytest
 ```
 
 ```bash
-.venv/bin/mypy alchemy_admin examples/shared.py
+uv run ty check
 ```
 
 Подробности в [docs/development.md](docs/development.md).

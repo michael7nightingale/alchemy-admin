@@ -15,4 +15,4 @@
 - Записи выбирать только через `view.get_query(request)`.
 - Вне `Database.run` не обращаться к ORM-объектам.
 - Новые строки интерфейса: `t(...)` и перевод в `i18n.py`.
-- Тест на каждую фичу; `.venv/bin/python -m pytest` и `.venv/bin/mypy alchemy_admin examples/shared.py`.
+- Тест на каждую фичу; `uv run pytest` и `uv run ty check`.

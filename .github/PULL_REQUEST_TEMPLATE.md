@@ -2,7 +2,7 @@
 
 ## Проверка
 
-- [ ] `ruff check .`, `ruff format --check .`, `mypy`, `pytest` проходят
+- [ ] `ruff check .`, `ruff format --check .`, `ty check`, `pytest` проходят
 - [ ] есть тест на изменение
 - [ ] обновлены `docs/` и `CHANGELOG.md`, если поведение изменилось
 - [ ] интерфейс: приложен скриншот

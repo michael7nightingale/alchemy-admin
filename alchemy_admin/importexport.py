@@ -1,8 +1,5 @@
 """CSV/JSON export and CSV import. All functions run inside ``Database.run``."""
 
-# View attributes are normalized to plain names at startup, see views.py.
-# mypy: disable-error-code="arg-type,index,misc,operator,union-attr"
-
 import csv
 import io
 import json

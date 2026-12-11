@@ -8,22 +8,45 @@ permissions:
   contents: read
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
   build:
+    needs: ci
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+      - name: Tag must match the package version
+        run: |
+          version=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' alchemy_admin/__init__.py)
+          test "v$version" = "$GITHUB_REF_NAME"
       - run: uv build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: {name: dist, path: dist/}
 
-  publish:
+  pypi:
     needs: build
     runs-on: ubuntu-latest
-    environment: pypi  # configure PyPI trusted publishing for this environment
+    environment:
+      name: pypi
+      url: https://pypi.org/p/alchemy-admin
     permissions:
-      id-token: write
+      id-token: write  # trusted publishing: no token is stored anywhere
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: astral-sh/setup-uv@v10
+      - uses: actions/download-artifact@v8
         with: {name: dist, path: dist/}
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - run: uv publish --trusted-publishing always
+
+  github-release:
+    needs: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: {name: dist, path: dist/}
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
+        env: {GH_TOKEN: "${{ github.token }}"}

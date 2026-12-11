@@ -7,20 +7,20 @@
 Нужны Python 3.10+ и [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv venv && uv pip install -e ".[dev,docs]"
+uv sync
 ```
 
 ```bash
-.venv/bin/pre-commit install
+uv run pre-commit install
 ```
 
 ## Перед pull request
 
 ```bash
-.venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy && .venv/bin/python -m pytest
+uv run ruff check . && uv run ruff format --check . && uv run ty check && uv run pytest
 ```
 
-Браузерные тесты берут установленный Chrome или Chromium (`.venv/bin/playwright install chromium`),
+Браузерные тесты берут установленный Chrome или Chromium (`uv run playwright install chromium`),
 без них пропускаются. Тесты с серверами включаются переменными `ADMIN_TEST_POSTGRES`,
 `ADMIN_TEST_MYSQL`, `ADMIN_TEST_REDIS` (базы и Redis очищаются).
 

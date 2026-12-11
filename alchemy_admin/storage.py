@@ -75,7 +75,7 @@ class S3Storage(Storage):
     def __init__(self, bucket: str, *, prefix: str = "", client: Any = None, expires: int = 300, **options: Any):
         super().__init__(**options)
         if client is None:
-            import boto3  # type: ignore[import-not-found]
+            import boto3  # ty: ignore[import-not-found]
 
             client = boto3.client("s3")
         self.bucket, self.prefix, self.client, self.expires = bucket, prefix, client, expires

@@ -1,8 +1,5 @@
 """List queries: search, filters, sorting, cells and pages."""
 
-# View attributes are normalized to plain names at startup, which mypy cannot follow.
-# mypy: disable-error-code="arg-type,assignment,call-arg,index,misc,operator,type-var,union-attr,var-annotated"
-
 import re
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
