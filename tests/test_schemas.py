@@ -244,9 +244,13 @@ def form_data(page: str) -> dict:
     data: dict = {}
     for tag in re.findall(r"<input\b[^>]*>", form):
         attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
-        if "disabled" in tag or "name" not in attrs or attrs.get("type") in ("file", "submit", "search"):
+        if (
+            re.search(r"\sdisabled[\s>]", tag)
+            or "name" not in attrs
+            or attrs.get("type") in ("file", "submit", "search")
+        ):
             continue
-        if attrs.get("type") in ("checkbox", "radio") and " checked" not in tag:
+        if attrs.get("type") in ("checkbox", "radio") and not re.search(r"\schecked[\s>]", tag):
             continue
         data.setdefault(attrs["name"], []).append(attrs.get("value", ""))
     for attrs, body in re.findall(r"<textarea\b([^>]*)>(.*?)</textarea>", form, re.S):

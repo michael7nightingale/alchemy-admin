@@ -1,5 +1,6 @@
 """Constants and small helpers shared by the view modules."""
 
+import enum
 import re
 from typing import Any, TypeVar
 
@@ -35,8 +36,15 @@ def default_label(obj: Any) -> str:
 ModelT = TypeVar("ModelT")
 
 
+def key_text(value: Any) -> str:
+    """A primary key value as it appears in URLs; enum keys use the member name."""
+    return value.name if isinstance(value, enum.Enum) else str(value)
+
+
 def pluralize(name: str) -> str:
     """English plural for default titles; set ``name_plural`` for other languages."""
+    if re.search(r"[^aiousy\W]s$", name):  # already plural: Settings, Defaults, Contents
+        return name
     if re.search(r"(s|x|z|ch|sh)$", name, re.I):
         return name + "es"
     if re.search(r"[^aeiou]y$", name, re.I):

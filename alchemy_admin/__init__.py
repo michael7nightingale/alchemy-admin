@@ -40,7 +40,7 @@ from .security import (
 from .storage import FileStorage, S3Storage, Storage
 from .views import Inline, ModelView
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 __all__ = [
     "ActionField",

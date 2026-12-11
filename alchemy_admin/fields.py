@@ -79,6 +79,12 @@ def column_kind(column_type: Any) -> str:
     if isinstance(t, sat.Interval):
         return "interval"
     if isinstance(t, sat.TypeDecorator):
+        # A decorator may store one type and hand out another (a UUID kept as bytes), so ask it first.
+        try:
+            if t.python_type is uuid.UUID:
+                return "uuid"
+        except NotImplementedError:
+            pass
         t = t.impl_instance
     # Order matters: Enum subclasses String, Text subclasses String.
     for cls, kind in (
@@ -153,6 +159,12 @@ def relation_field(rel: RelationshipProperty) -> Field:
     return f
 
 
+def _is_aware(column_type: Any) -> bool:
+    """Whether the column keeps a timezone, also when wrapped in a ``TypeDecorator``."""
+    inner = getattr(column_type, "impl_instance", None)
+    return bool(getattr(column_type, "timezone", False) or getattr(inner, "timezone", False))
+
+
 def parse(f: Field, raw: str) -> Any:
     """Convert a submitted string to the Python value. Raises ValueError."""
     if f.kind == "custom":
@@ -208,7 +220,7 @@ def parse(f: Field, raw: str) -> Any:
     if f.kind == "datetime":
         value = datetime.fromisoformat(raw)
         # Timezone-aware columns are shown and entered in UTC.
-        if getattr(f.column_type, "timezone", False) and value.tzinfo is None:
+        if _is_aware(f.column_type) and value.tzinfo is None:
             value = value.replace(tzinfo=timezone.utc)
         return value
     if f.kind == "uuid":

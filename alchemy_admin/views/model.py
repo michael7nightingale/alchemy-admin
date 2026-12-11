@@ -12,7 +12,7 @@ from ..db import Database
 from ..fields import Field, column_field, parse, relation_field
 from ..filters import make_filter
 from ..forms import FormMixin
-from .common import LABEL_ATTRS, OPTIONS_LIMIT, SECRET, ModelT, default_label, escape_like, pluralize
+from .common import LABEL_ATTRS, OPTIONS_LIMIT, SECRET, ModelT, default_label, escape_like, key_text, pluralize
 from .config import ConfigMixin
 from .listing import ListMixin
 
@@ -218,7 +218,7 @@ class ModelView(ConfigMixin, ListMixin, FormMixin, Generic[ModelT]):
     # ---- identity ---------------------------------------------------------
 
     def object_id(self, obj: Any) -> str:
-        values = [str(getattr(obj, n)) for n in self.pk_names]
+        values = [key_text(getattr(obj, n)) for n in self.pk_names]
         return values[0] if len(values) == 1 else json.dumps(values)
 
     def get_object(self, session: Session, request: Any, object_id: str) -> Any:
@@ -262,7 +262,7 @@ class ModelView(ConfigMixin, ListMixin, FormMixin, Generic[ModelT]):
         return [self.option(o) for o in session.scalars(stmt.limit(OPTIONS_LIMIT)).unique()]
 
     def option(self, obj: Any) -> dict:
-        identity = [str(v) for v in inspect(obj).identity]
+        identity = [key_text(v) for v in inspect(obj).identity]
         return {
             "id": identity[0] if len(identity) == 1 else json.dumps(identity),
             "label": self.admin.label_for(obj),

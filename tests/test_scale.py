@@ -160,6 +160,7 @@ def test_relations_are_loaded_in_bulk_and_count_can_be_skipped(env):
 
 
 def test_plurals():
+    assert pluralize("Settings") == "Settings" and pluralize("Auction Defaults") == "Auction Defaults"
     assert [pluralize(w) for w in ("User", "Status", "Category", "Day", "Box")] == [
         "Users",
         "Statuses",

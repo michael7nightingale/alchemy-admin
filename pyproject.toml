@@ -34,6 +34,7 @@ s3 = ["boto3"]
 
 [dependency-groups]
 dev = [
+    "advanced-alchemy",
     "fastapi",
     "litestar",
     "aiosqlite",
