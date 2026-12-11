@@ -3,7 +3,7 @@
 Формат [Keep a Changelog](https://keepachangelog.com/ru/), версии по [SemVer](https://semver.org/lang/ru/).
 До 1.0 несовместимые изменения возможны в минорных версиях.
 
-## [0.1.0]
+## [0.1.0] - 2026-12-11
 
 Первая версия.
 
