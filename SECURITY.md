@@ -1,11 +1,9 @@
-# Безопасность
+# Security Policy
 
-Об уязвимостях сообщайте приватно: через **Security → Report a vulnerability** в репозитории
-на GitHub. Не открывайте публичный issue.
+Please report vulnerabilities privately via **Security → Report a vulnerability** on GitHub. Do not open a public issue.
 
-Опишите версию, настройки `Admin`, шаги воспроизведения и последствия.
+Include the package version, your `Admin` configuration, reproduction steps, and potential impact.
 
-Поддерживается последняя выпущенная версия.
+Only the latest released version is supported.
 
-Что админка защищает и что остаётся на стороне приложения, описано в
-[docs/deployment.md](docs/deployment.md).
+See [docs/deployment.md](docs/deployment.md) for what `alchemy-admin` protects by default and what remains the application's responsibility.
