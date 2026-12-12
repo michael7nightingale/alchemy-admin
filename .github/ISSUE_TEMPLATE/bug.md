@@ -1,13 +1,13 @@
 ---
-name: Ошибка
-about: Что-то работает не так
+name: Bug report
+about: Something is not working as expected
 labels: bug
 ---
 
-**Что произошло и что ожидалось**
+**What happened and what you expected**
 
-**Как воспроизвести** (модели, `ModelView`, шаги)
+**How to reproduce** (models, `ModelView`, steps)
 
-**Версии**: Python, SQLAlchemy, FastAPI/Litestar, база
+**Environment:** Python, SQLAlchemy, FastAPI/Litestar, database
 
 **Traceback**

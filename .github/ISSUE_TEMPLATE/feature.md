@@ -1,9 +1,9 @@
 ---
-name: Предложение
-about: Чего не хватает
+name: Feature request
+about: Suggest an improvement or new feature
 labels: enhancement
 ---
 
-**Задача, которую нужно решить**
+**Problem you want to solve**
 
-**Как это могло бы выглядеть в коде**
+**Proposed API or behavior**

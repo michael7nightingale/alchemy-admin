@@ -61,6 +61,8 @@ docs = ["zensical", "mkdocstrings[python]"]
 default-groups = ["dev", "docs"]
 
 [project.urls]
+Homepage = "https://michael7nightingale.github.io/alchemy-admin/"
+Documentation = "https://michael7nightingale.github.io/alchemy-admin/"
 Repository = "https://github.com/michael7nightingale/alchemy-admin"
 Issues = "https://github.com/michael7nightingale/alchemy-admin/issues"
 Changelog = "https://github.com/michael7nightingale/alchemy-admin/blob/main/CHANGELOG.md"
@@ -75,6 +77,7 @@ packages = ["alchemy_admin"]
 include = [
     "alchemy_admin", "docs", "examples", "tests", "scripts", "mkdocs.yml", "*.md", "LICENSE",
 ]
+exclude = ["GEMINI.md"]
 
 [build-system]
 requires = ["hatchling"]

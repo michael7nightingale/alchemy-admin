@@ -1,27 +1,25 @@
 # Changelog
 
-Формат [Keep a Changelog](https://keepachangelog.com/ru/), версии по [SemVer](https://semver.org/lang/ru/).
-До 1.0 несовместимые изменения возможны в минорных версиях.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/), and this project adheres to [Semantic Versioning](https://semver.org/).
+Before 1.0, breaking changes may occur in minor versions.
 
 ## [0.1.1] - 2026-12-11
 
-### Исправлено
+### Fixed
 
-- Записи не открывались (404), если UUID хранится через `TypeDecorator`, в частности в `UUIDBase`
-  из advanced-alchemy.
-- `TypeDecorator` поверх `DateTime(timezone=True)` получал время без пояса.
-- Записи с первичным ключом типа enum не открывались.
-- Названия во множественном числе получали лишнее окончание («Settingses»).
+- Records returned 404 when a UUID primary key was wrapped in a `TypeDecorator` (e.g. `UUIDBase` from `advanced-alchemy`).
+- `TypeDecorator` over `DateTime(timezone=True)` received naive datetimes.
+- Records with an enum primary key failed to open.
+- Pluralized model names received duplicate suffixes (e.g. "Settingses").
 
 ## [0.1.0] - 2026-12-11
 
-Первая версия.
+Initial release.
 
-- Админка для SQLAlchemy 2 (sync и async) на FastAPI, Litestar и Starlette с интерфейсом django-unfold.
-- Типизированная настройка списков, фильтров, форм, вкладок и inline, включая вложенные.
-- Действия, массовое редактирование, импорт и экспорт, история, дашборд, поиск по Ctrl+K.
-- Авторизация, права, ограничение строк, CSRF, CSP, лимит входа, отзыв сессий, Redis.
-- Локализация `en` и `ru`.
-- Массовое редактирование, сохранённые фильтры, выбор колонок, предупреждение о несохранённом.
-- Конфликты одновременного редактирования, удаление заменённых файлов.
-- Проверено на Python 3.10–3.14, SQLAlchemy 2.0.25 и 2.1, SQLite, PostgreSQL 16 и MySQL 8.4.
+- Admin panel for SQLAlchemy 2 (sync and async) on FastAPI, Litestar, and Starlette with a django-unfold interface.
+- Typed configuration for list views, filters, forms, tabs, and inline forms (including nested inlines).
+- Actions, bulk editing, CSV/JSON import and export, audit history, dashboard, and `Ctrl+K` command palette.
+- Required authentication, role-based permissions, row-level scoping, CSRF, CSP, login rate limiting, session revocation, and Redis backends.
+- Built-in `en` and `ru` localizations.
+- Saved filters, column visibility toggles, unsaved changes warning, optimistic concurrency conflict detection, and orphaned file cleanup.
+- Tested on Python 3.10–3.14, SQLAlchemy 2.0.25 and 2.1, SQLite, PostgreSQL 16, and MySQL 8.4.

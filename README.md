@@ -1,90 +1,112 @@
 # alchemy-admin
 
 [![CI](https://github.com/michael7nightingale/alchemy-admin/actions/workflows/ci.yml/badge.svg)](https://github.com/michael7nightingale/alchemy-admin/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/alchemy-admin)](https://pypi.org/project/alchemy-admin/)
-[Документация](https://michael7nightingale.github.io/alchemy-admin/)
+[![PyPI](https://img.shields.io/pypi/v/alchemy-admin.svg)](https://pypi.org/project/alchemy-admin/)
+[![Python](https://img.shields.io/pypi/pyversions/alchemy-admin.svg)](https://pypi.org/project/alchemy-admin/)
+[![Docs](https://img.shields.io/badge/docs-online-blue.svg)](https://michael7nightingale.github.io/alchemy-admin/)
+[![License](https://img.shields.io/github/license/michael7nightingale/alchemy-admin.svg)](https://github.com/michael7nightingale/alchemy-admin/blob/main/LICENSE)
 
-Админка для **SQLAlchemy 2** (sync и async) на **FastAPI**, **Litestar** и **Starlette**
-с интерфейсом [django-unfold](https://github.com/unfoldadmin/django-unfold). Без сборки фронтенда и без CDN.
+A modern admin panel for **SQLAlchemy 2** (sync and async) on **FastAPI**, **Litestar**, and **Starlette**, styled after [django-unfold](https://github.com/unfoldadmin/django-unfold). Zero frontend build step, zero external CDNs.
+
+<!-- Uncomment after adding a screenshot to docs/assets/ (absolute URL is required for PyPI):
+![alchemy-admin screenshot](https://raw.githubusercontent.com/michael7nightingale/alchemy-admin/main/docs/assets/screenshot.png)
+-->
+
+## Quick Example
 
 ```python
+from fastapi import FastAPI
 from alchemy_admin import Admin, ListColumn, ModelView
 
 
 class ProductView(ModelView[Product]):
     list_display = [
         ListColumn(Product.name, subtitle=Product.sku),
-        ListColumn(Product.price, style="money"),
+        ListColumn(Product.price, style="money", suffix=" $"),
         Product.category,
     ]
     list_filter = [Product.status, Product.category, Product.price, Product.created_at]
 
 
+app = FastAPI()
+
 admin = Admin(engine, secret_key=SECRET, authenticate=check_user)
 admin.register(ProductView)
-admin.auto_register(Base)  # остальные модели
-
-admin.mount(app, "/admin")  # FastAPI / Starlette
-app = Litestar([admin.litestar_handler("/admin")])  # Litestar
+admin.auto_register(Base)  # register remaining models automatically
+admin.mount(app, "/admin")
 ```
 
-## Возможности
+For **Litestar**:
 
-- Список: поиск, фильтры всех типов, вкладки, правка в таблице, перетаскивание.
-- Формы: вкладки и секции, inline-строки, WYSIWYG, теги, файлы (диск и S3), условные поля.
-- Действия, дашборд с графиками, поиск по Ctrl+K, свои страницы, история, импорт и экспорт.
-- Настройка атрибутами моделей с подсказками IDE; опечатки падают при запуске.
-- Авторизация обязательна, CSRF, права по ролям, ограничение строк, CSP.
+```python
+from litestar import Litestar
 
-## Установка
+app = Litestar([admin.litestar_handler("/admin")])
+```
+
+## Features
+
+- **List views:** search, filters of all types (enum, boolean, range, date range, relations with server-side search), tabs, inline table editing, drag-and-drop ordering, and expandable detail rows.
+- **Forms:** tabs, collapsible sections, multi-column rows, nested inline forms, WYSIWYG editor, tags, file uploads (local disk and S3), conditional fields (`show_if`), and optimistic concurrency protection.
+- **Actions & Dashboard:** bulk, row, detail, and toolbar actions (with parameter forms), Chart.js dashboard, `Ctrl+K` command palette, custom pages, audit history, and CSV/JSON import & export.
+- **Typed configuration:** columns and filters are declared using SQLAlchemy model attributes with full IDE autocomplete; typos fail fast at startup.
+- **Security by default:** authentication is required, with built-in CSRF protection, role-based permissions, row-level scoping (`get_query`), login rate limiting, and strict CSP.
+
+## Installation
+
+Requires Python 3.10+ and SQLAlchemy 2.0.25+. Install your database driver (`asyncpg`, `psycopg`, `aiosqlite`, etc.) separately.
 
 ```bash
 uv add alchemy-admin
+# or
+pip install alchemy-admin
 ```
 
-Свежая версия из `main`: `uv add git+https://github.com/michael7nightingale/alchemy-admin`.
+Optional extras:
 
-Python 3.10+, SQLAlchemy 2.0.25+. Дополнения: `[fastapi]`, `[litestar]`, `[redis]`, `[s3]`.
-Статус: 0.1.
+- `alchemy-admin[fastapi]` — FastAPI integration
+- `alchemy-admin[litestar]` — Litestar integration
+- `alchemy-admin[redis]` — `RedisSessionStore` and `RedisRateLimiter` for multi-worker deployments
+- `alchemy-admin[s3]` — `S3Storage` powered by `boto3`
 
-## Демо
+Install the latest version from `main`:
+
+```bash
+uv add git+https://github.com/michael7nightingale/alchemy-admin
+```
+
+## Documentation
+
+Full documentation is available at [michael7nightingale.github.io/alchemy-admin](https://michael7nightingale.github.io/alchemy-admin/):
+
+- [Quickstart](https://michael7nightingale.github.io/alchemy-admin/quickstart/)
+- [User Guide: lists, filters, forms, permissions, files](https://michael7nightingale.github.io/alchemy-admin/guide/list/)
+- [Production Checklist](https://michael7nightingale.github.io/alchemy-admin/deployment/)
+- [API Reference](https://michael7nightingale.github.io/alchemy-admin/reference/api/)
+- [Roadmap](https://michael7nightingale.github.io/alchemy-admin/roadmap/)
+
+## Local Demo
+
+```bash
+git clone https://github.com/michael7nightingale/alchemy-admin.git
+cd alchemy-admin
+uv sync
+uv run uvicorn examples.fastapi_app:app --reload
+```
+
+Open `http://localhost:8000/admin/`. See [examples/shared.py](https://github.com/michael7nightingale/alchemy-admin/blob/main/examples/shared.py) for a full showcase of available options.
+
+## Development
 
 ```bash
 uv sync
-```
-
-```bash
-ADMIN_LANG=ru uv run uvicorn examples.fastapi_app:app --reload
-```
-
-`http://localhost:8000/admin/`. Все настройки показаны в [examples/shared.py](examples/shared.py).
-
-## Документация
-
-```bash
-uv run zensical serve
-```
-
-Исходники в [docs/](docs/index.md): [быстрый старт](docs/quickstart.md),
-[руководство](docs/guide/list.md), [продакшен](docs/deployment.md), [план развития](docs/roadmap.md).
-
-## Проверки
-
-```bash
 uv run pytest
-```
-
-```bash
 uv run ty check
+uv run ruff check .
 ```
 
-Подробности в [docs/development.md](docs/development.md).
+See the [Development Guide](https://michael7nightingale.github.io/alchemy-admin/development/) and [CONTRIBUTING.md](https://github.com/michael7nightingale/alchemy-admin/blob/main/CONTRIBUTING.md) for details. Release notes are in [CHANGELOG.md](https://github.com/michael7nightingale/alchemy-admin/blob/main/CHANGELOG.md), and the security policy is in [SECURITY.md](https://github.com/michael7nightingale/alchemy-admin/blob/main/SECURITY.md).
 
-## Участие
+## Licenses
 
-[CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md)
-
-## Лицензии
-
-Код под [MIT](LICENSE). Вёрстка и CSS из django-unfold, шрифт Inter, иконки Material Symbols,
-Chart.js и Trix идут под своими лицензиями: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Licensed under the [MIT License](https://github.com/michael7nightingale/alchemy-admin/blob/main/LICENSE). Bundled layout/CSS from django-unfold, the Inter font, Material Symbols icons, Chart.js, and Trix are distributed under their respective licenses — see [THIRD_PARTY_NOTICES.md](https://github.com/michael7nightingale/alchemy-admin/blob/main/THIRD_PARTY_NOTICES.md).

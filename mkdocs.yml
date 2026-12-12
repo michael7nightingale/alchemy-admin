@@ -1,12 +1,12 @@
 site_name: alchemy-admin
 site_url: https://michael7nightingale.github.io/alchemy-admin/
 repo_url: https://github.com/michael7nightingale/alchemy-admin
-site_description: Админка для SQLAlchemy 2 на FastAPI и Litestar
+site_description: Modern admin panel for SQLAlchemy 2 on FastAPI, Litestar, and Starlette
 docs_dir: docs
 site_dir: site
 theme:
   name: material
-  language: ru
+  language: en
   features:
     - navigation.sections
     - navigation.top
@@ -16,11 +16,11 @@ theme:
     - media: "(prefers-color-scheme: light)"
       scheme: default
       primary: deep purple
-      toggle: {icon: material/weather-night, name: Тёмная тема}
+      toggle: {icon: material/weather-night, name: Dark mode}
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       primary: deep purple
-      toggle: {icon: material/weather-sunny, name: Светлая тема}
+      toggle: {icon: material/weather-sunny, name: Light mode}
 markdown_extensions:
   - admonition
   - tables
@@ -41,19 +41,19 @@ plugins:
             show_signature_annotations: true
             separate_signature: true
 nav:
-  - Главная: index.md
-  - Быстрый старт: quickstart.md
-  - Руководство:
-      - Список: guide/list.md
-      - Фильтры: guide/filters.md
-      - Формы: guide/forms.md
-      - Inline-формы: guide/inlines.md
-      - Действия и хуки: guide/actions.md
-      - Права и авторизация: guide/auth.md
-      - Дашборд, меню и страницы: guide/dashboard.md
-      - Файлы, импорт и история: guide/data.md
-      - Внешний вид и языки: guide/customization.md
-  - Продакшен: deployment.md
-  - Справочник API: reference/api.md
-  - Разработка: development.md
-  - План развития: roadmap.md
+  - Home: index.md
+  - Quickstart: quickstart.md
+  - Guide:
+      - List Views: guide/list.md
+      - Filters: guide/filters.md
+      - Forms: guide/forms.md
+      - Inline Forms: guide/inlines.md
+      - Actions & Hooks: guide/actions.md
+      - Auth & Permissions: guide/auth.md
+      - Dashboard, Menu & Pages: guide/dashboard.md
+      - Files, Import & History: guide/data.md
+      - Customization & i18n: guide/customization.md
+  - Production: deployment.md
+  - API Reference: reference/api.md
+  - Development: development.md
+  - Roadmap: roadmap.md

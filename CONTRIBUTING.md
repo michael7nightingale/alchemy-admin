@@ -1,45 +1,39 @@
-# Как внести вклад
+# Contributing
 
-Спасибо, что помогаете. Подойдут исправления, тесты, документация и переводы.
+Thanks for contributing! Bug fixes, tests, documentation improvements, and translations are all welcome.
 
-## Окружение
+## Setup
 
-Нужны Python 3.10+ и [uv](https://docs.astral.sh/uv/).
+Requires Python 3.10+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-```
-
-```bash
 uv run pre-commit install
 ```
 
-## Перед pull request
+## Before Opening a Pull Request
 
 ```bash
 uv run ruff check . && uv run ruff format --check . && uv run ty check && uv run pytest
 ```
 
-Браузерные тесты берут установленный Chrome или Chromium (`uv run playwright install chromium`),
-без них пропускаются. Тесты с серверами включаются переменными `ADMIN_TEST_POSTGRES`,
-`ADMIN_TEST_MYSQL`, `ADMIN_TEST_REDIS` (базы и Redis очищаются).
+Browser tests use an installed Chrome or Chromium (`uv run playwright install chromium`) and are skipped if unavailable. Database/Redis integration tests are enabled via `ADMIN_TEST_POSTGRES`, `ADMIN_TEST_MYSQL`, and `ADMIN_TEST_REDIS` (warning: these test databases and Redis instances are wiped during runs).
 
-## Требования к изменениям
+## Guidelines
 
-- Исправление ошибки приходит с тестом, который без него падает.
-- Новая возможность: тест, страница в `docs/guide/` и строка в `CHANGELOG.md`.
-- JavaScript: сценарий в `tests/test_browser.py`.
-- Строки интерфейса через `t(...)` с переводом в `alchemy_admin/i18n.py`.
-- Без сборки фронтенда, CDN и inline-скриптов. `static/unfold/` и `static/vendor/` не редактируются.
-- Каждый маршрут проверяет права, каждый POST проверяет CSRF, записи выбираются через `get_query`.
+- Bug fixes must include a test that fails without the fix.
+- New features must include tests, documentation in `docs/guide/`, and an entry in `CHANGELOG.md`.
+- JavaScript changes must include a scenario in `tests/test_browser.py`.
+- All UI strings must go through `t(...)` with translations in `alchemy_admin/i18n.py`.
+- No frontend build step, external CDNs, or inline scripts. Do not edit `static/unfold/` or `static/vendor/`.
+- Every route must check permissions, every POST must verify CSRF, and records must be queried through `get_query`.
 
-## Где что лежит
+## Project Layout
 
-См. [docs/development.md](docs/development.md).
+See [docs/development.md](docs/development.md).
 
-## Коммиты
+## Commits
 
-Короткий заголовок в стиле [Conventional Commits](https://www.conventionalcommits.org/):
-`feat:`, `fix:`, `docs:`, `refactor:`, `test:`.
+Use short [Conventional Commits](https://www.conventionalcommits.org/) titles: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`.
 
-Уязвимости не публикуйте в issues, см. [SECURITY.md](SECURITY.md).
+Do not report security vulnerabilities in public issues — see [SECURITY.md](SECURITY.md).
