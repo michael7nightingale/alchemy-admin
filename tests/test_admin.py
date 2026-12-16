@@ -253,3 +253,21 @@ def test_russian_and_secret_columns():
     admin.register(view)
     with TestClient(admin.app) as client:
         assert "Страница не найдена" in client.get("/missing").text
+
+
+def test_async_dashboard_callback(tmp_path) -> None:
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    db_url = f"sqlite+aiosqlite:///{tmp_path / 'async_dash.db'}"
+    async_engine = create_async_engine(db_url)
+
+    async def async_dash(session, _request):
+        val = await session.scalar(text("SELECT 42"))
+        return {"stats": [("Answer", str(val))]}
+
+    admin = Admin(async_engine, secret_key="x" * 32, allow_anonymous=True, dashboard=async_dash)
+    with TestClient(admin.app) as client:
+        res = client.get("/")
+        assert res.status_code == 200
+        assert "42" in res.text

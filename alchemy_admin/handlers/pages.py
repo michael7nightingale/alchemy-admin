@@ -32,8 +32,10 @@ class PageHandlers:
             )
             counts.append((view, count))
 
+        is_async_dashboard = self.dashboard is not None and inspect.iscoroutinefunction(self.dashboard)
+
         def load(session: Any) -> tuple:
-            extra = self.dashboard(session, request) if self.dashboard else {}
+            extra = self.dashboard(session, request) if (self.dashboard and not is_async_dashboard) else {}
             recent = []
             if self.audit_model is not None:
                 log = self.audit_model
@@ -46,6 +48,11 @@ class PageHandlers:
             return extra, recent
 
         extra, recent = await self.db.run(load)
+        if is_async_dashboard and self.dashboard is not None:
+            if not self.db.is_async:
+                raise TypeError("async dashboard requires an async SQLAlchemy engine or async_sessionmaker")
+            async with self.db.factory() as async_session:
+                extra = await self.dashboard(async_session, request)
         return self.render(
             request,
             "dashboard.html",
