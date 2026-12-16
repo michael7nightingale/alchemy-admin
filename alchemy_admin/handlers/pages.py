@@ -17,6 +17,12 @@ from ..views import ModelView
 logger = logging.getLogger("alchemy_admin")
 
 
+def _is_async_callable(fn: Any) -> bool:
+    if inspect.iscoroutinefunction(fn):
+        return True
+    return callable(fn) and inspect.iscoroutinefunction(type(fn).__call__)
+
+
 class PageHandlers:
     if TYPE_CHECKING:  # attributes come from the class this is mixed into
 
@@ -32,11 +38,12 @@ class PageHandlers:
             )
             counts.append((view, count))
 
-        is_async_dashboard = self.dashboard is not None and inspect.iscoroutinefunction(self.dashboard)
+        is_async_dashboard = self.dashboard is not None and _is_async_callable(self.dashboard)
+        if is_async_dashboard and not self.db.is_async:
+            raise TypeError("async dashboard requires an async SQLAlchemy engine or async_sessionmaker")
 
-        def load(session: Any) -> tuple:
-            extra = self.dashboard(session, request) if (self.dashboard and not is_async_dashboard) else {}
-            recent = []
+        def load_recent(session: Any) -> list[dict]:
+            recent: list[dict] = []
             if self.audit_model is not None:
                 log = self.audit_model
                 stmt = select(log).where(log.view.in_([v.slug for v in views]))
@@ -45,14 +52,19 @@ class PageHandlers:
                     target = self.views[entry.view]
                     if target.get_object(session, request, entry.object_id) is not None:
                         recent.append(self._entry(entry))
-            return extra, recent
+            return recent
 
-        extra, recent = await self.db.run(load)
         if is_async_dashboard and self.dashboard is not None:
-            if not self.db.is_async:
-                raise TypeError("async dashboard requires an async SQLAlchemy engine or async_sessionmaker")
             async with self.db.factory() as async_session:
                 extra = await self.dashboard(async_session, request)
+                recent = await async_session.run_sync(load_recent) if self.audit_model is not None else []
+        else:
+
+            def load(session: Any) -> tuple:
+                extra = self.dashboard(session, request) if self.dashboard else {}
+                return extra, load_recent(session)
+
+            extra, recent = await self.db.run(load)
         return self.render(
             request,
             "dashboard.html",
